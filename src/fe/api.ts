@@ -538,11 +538,10 @@ export async function edgerunnersApiHandler(
     } catch {
       return json({ ok: false, msg: "Invalid multipart form data." }, 400);
     }
-    const rawSlug = String(fd.get("path") || "").trim().replace(/^\/+|\/+$/g, "");
-    const safeSlug = rawSlug.replace(/[^a-zA-Z0-9_-]+/g, "--").replace(/^-+|-+$/g, "");
-    if (!safeSlug) {
-      return json({ ok: false, msg: "Wiki page path is required." }, 400);
-    }
+    const rawSlug = String(fd.get("path") || fd.get("title") || "").trim()
+      .replace(/^\/+|\/+$/g, "");
+    const safeSlug = rawSlug.replace(/[^a-zA-Z0-9_-]+/g, "--")
+      .replace(/^-+|-+$/g, "") || `wiki-${Date.now()}`;
     const file = fd.get("file");
     if (!(file instanceof File) || file.size === 0) {
       return json({ ok: false, msg: "Image file required." }, 400);
@@ -550,7 +549,16 @@ export async function edgerunnersApiHandler(
     if (file.size > 5 * 1024 * 1024) {
       return json({ ok: false, msg: "Image must be 5 MB or smaller." }, 400);
     }
-    const ext = AVATAR_MIME_EXT[file.type.toLowerCase()];
+    const nameExtMatch = /\.(png|jpe?g|webp|gif)$/i.exec(file.name || "");
+    const fallbackExt = nameExtMatch
+      ? (nameExtMatch[1].toLowerCase() === "jpeg"
+        ? "jpg"
+        : nameExtMatch[1].toLowerCase())
+      : "";
+    const mime = file.type.toLowerCase();
+    const ext = AVATAR_MIME_EXT[mime] ||
+      (mime === "image/jpg" ? "jpg" : "") ||
+      fallbackExt;
     if (!ext) {
       return json(
         { ok: false, msg: "Only PNG, JPG, WEBP, or GIF images are allowed." },

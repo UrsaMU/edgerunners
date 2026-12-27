@@ -667,144 +667,161 @@
     addPreviewBtn(headerActions);
     addPreviewBtn(footer);
 
-    // ── Single Feature Image panel below the body field (URL or Upload, replaces on change) ──
     const createMain = mainCreate.querySelector('.create-main');
-    if (createMain && !document.getElementById('ed-wiki-tools')) {
-      const tools = document.createElement('section');
-      tools.id = 'ed-wiki-tools';
-      tools.className = 'ed-wiki-tools';
-      tools.innerHTML = `
-        <div class="ed-wt-card ed-wt-media">
-          <div class="ed-wt-head">
-            <span>FEATURE IMAGE</span>
-            <div class="ed-wm-hacts">
-              <button type="button" class="secondary outline ed-wm-pick">Upload image</button>
-              <button type="button" class="danger ed-wm-clear" hidden>Remove</button>
-              <input type="file" accept="image/*" class="ed-wm-file" hidden>
-            </div>
-          </div>
-          <div class="ed-wm-feature">
-            <div class="ed-wm-thumb" hidden><img alt="Feature image preview"></div>
-            <div class="ed-wm-controls">
-              <div class="ed-wm-urlrow">
-                <input type="url" class="ed-wm-url" placeholder="https://... or /assets/wiki/... (image URL)">
-                <button type="button" class="secondary outline ed-wm-seturl">Set URL</button>
-              </div>
-              <p class="ed-wm-msg">Single feature image per page. Setting a URL or uploading replaces the current image.</p>
-            </div>
+    if (createMain) {
+      mountWikiFeatureImage(createMain, {
+        getPath: () => String(mainCreate.querySelector('#create-path')?.value || '').trim(),
+        getTitle: () => String(mainCreate.querySelector('#create-title')?.value || '').trim(),
+      });
+    }
+  }
+
+  function mountWikiFeatureImage(container, { getPath, getTitle }) {
+    if (!container || container.querySelector('.ed-wiki-tools')) return;
+    const ta = container.querySelector('textarea');
+    if (!ta) return;
+
+    const tools = document.createElement('section');
+    tools.className = 'ed-wiki-tools';
+    tools.innerHTML = `
+      <div class="ed-wt-card ed-wt-media">
+        <div class="ed-wt-head">
+          <span>FEATURE IMAGE</span>
+          <div class="ed-wm-hacts">
+            <button type="button" class="secondary outline ed-wm-pick">Upload</button>
+            <button type="button" class="danger ed-wm-clear" hidden>Remove</button>
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="ed-wm-file" hidden>
           </div>
         </div>
-      `;
-      createMain.appendChild(tools);
+        <div class="ed-wm-feature">
+          <div class="ed-wm-thumb" hidden><img alt="Feature image preview"></div>
+          <div class="ed-wm-controls">
+            <div class="ed-wm-urlrow">
+              <input type="url" class="ed-wm-url" placeholder="https://... or /assets/wiki/... (image URL)">
+              <button type="button" class="secondary outline ed-wm-seturl">Set URL</button>
+            </div>
+            <p class="ed-wm-msg">Single feature image per page. Uploading or setting a URL replaces the current image.</p>
+          </div>
+        </div>
+      </div>
+    `;
 
-      const ta = mainCreate.querySelector('textarea');
-      const pathInput = mainCreate.querySelector('#create-path');
-      const titleInput = mainCreate.querySelector('#create-title');
-      const fileInp = tools.querySelector('.ed-wm-file');
-      const pickBtn = tools.querySelector('.ed-wm-pick');
-      const clearBtn = tools.querySelector('.ed-wm-clear');
-      const urlInp = tools.querySelector('.ed-wm-url');
-      const setUrlBtn = tools.querySelector('.ed-wm-seturl');
-      const mediaMsg = tools.querySelector('.ed-wm-msg');
-      const thumbBox = tools.querySelector('.ed-wm-thumb');
-      const thumbImg = thumbBox?.querySelector('img');
+    const bodyField = container.querySelector('.wiki-body-field');
+    if (bodyField) bodyField.insertAdjacentElement('afterend', tools);
+    else container.appendChild(tools);
 
-      const FEATURE_RE = /^!\[[^\]]*\]\(([^)]+)\)\s*\n?/;
+    const fileInp = tools.querySelector('.ed-wm-file');
+    const pickBtn = tools.querySelector('.ed-wm-pick');
+    const clearBtn = tools.querySelector('.ed-wm-clear');
+    const urlInp = tools.querySelector('.ed-wm-url');
+    const setUrlBtn = tools.querySelector('.ed-wm-seturl');
+    const mediaMsg = tools.querySelector('.ed-wm-msg');
+    const thumbBox = tools.querySelector('.ed-wm-thumb');
+    const thumbImg = thumbBox?.querySelector('img');
 
-      const syncThumbFromBody = () => {
-        const m = FEATURE_RE.exec(String(ta?.value || ''));
-        const curUrl = m ? m[1].trim() : '';
-        if (curUrl && thumbBox && thumbImg) {
-          thumbImg.src = curUrl;
-          thumbBox.hidden = false;
-          if (clearBtn) clearBtn.hidden = false;
-          if (urlInp && !urlInp.value) urlInp.value = curUrl;
-        } else {
-          if (thumbBox) thumbBox.hidden = true;
-          if (thumbImg) thumbImg.removeAttribute('src');
-          if (clearBtn) clearBtn.hidden = true;
-        }
-      };
+    const FEATURE_RE = /^!\[[^\]]*\]\(([^)]+)\)\s*\n?/;
+    let draftSlug = '';
 
-      const setFeatureImage = (url) => {
-        if (!ta) return;
-        const cleanUrl = String(url || '').trim();
-        const alt = String(titleInput?.value || pathInput?.value || 'Feature image').trim();
-        const current = String(ta.value || '');
-        const stripped = current.replace(FEATURE_RE, '');
-        if (!cleanUrl) {
-          ta.value = stripped;
-        } else {
-          const line = `![${alt}](${cleanUrl})`;
-          ta.value = stripped ? `${line}\n\n${stripped.replace(/^\n+/, '')}` : `${line}\n`;
-        }
-        ta.dispatchEvent(new Event('input', { bubbles: true }));
-        syncThumbFromBody();
-      };
+    const syncThumbFromBody = () => {
+      const m = FEATURE_RE.exec(String(ta.value || ''));
+      const curUrl = m ? m[1].trim() : '';
+      if (curUrl && thumbBox && thumbImg) {
+        thumbImg.src = curUrl;
+        thumbBox.hidden = false;
+        if (clearBtn) clearBtn.hidden = false;
+        if (urlInp && !urlInp.value) urlInp.value = curUrl;
+      } else {
+        if (thumbBox) thumbBox.hidden = true;
+        if (thumbImg) thumbImg.removeAttribute('src');
+        if (clearBtn) clearBtn.hidden = true;
+      }
+    };
 
-      const showMediaMsg = (txt, isErr = false) => {
-        if (!mediaMsg) return;
-        mediaMsg.textContent = txt;
-        mediaMsg.dataset.kind = isErr ? 'err' : 'ok';
-      };
-
-      pickBtn?.addEventListener('click', () => {
-        const pgPath = String(pathInput?.value || '').trim();
-        if (!pgPath) {
-          showMediaMsg('Enter a Path above before uploading an image.', true);
-          pathInput?.focus();
-          return;
-        }
-        fileInp?.click();
-      });
-
-      fileInp?.addEventListener('change', async () => {
-        const file = fileInp.files?.[0];
-        const pgPath = String(pathInput?.value || '').trim();
-        if (!file || !pgPath) return;
-        pickBtn.disabled = true;
-        showMediaMsg('Uploading feature image...');
-        try {
-          const fd = new FormData();
-          fd.append('path', pgPath);
-          fd.append('file', file, file.name);
-          const headers = {};
-          const token = getAdminToken();
-          if (token) headers.Authorization = `Bearer ${token}`;
-          const res = await fetch('/api/edgerunners/wiki-image/upload', { method: 'POST', headers, body: fd });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
-          if (urlInp) urlInp.value = data.url || '';
-          setFeatureImage(data.url);
-          showMediaMsg('Feature image uploaded and set.');
-        } catch (err) {
-          showMediaMsg(err instanceof Error ? err.message : 'Upload failed.', true);
-        } finally {
-          pickBtn.disabled = false;
-          fileInp.value = '';
-        }
-      });
-
-      setUrlBtn?.addEventListener('click', () => {
-        const url = String(urlInp?.value || '').trim();
-        if (!url || !/^(https?:\/\/|\/)/i.test(url)) {
-          showMediaMsg('Enter a valid http(s):// or / image URL.', true);
-          urlInp?.focus();
-          return;
-        }
-        setFeatureImage(url);
-        showMediaMsg('Feature image URL set.');
-      });
-
-      clearBtn?.addEventListener('click', () => {
-        if (urlInp) urlInp.value = '';
-        setFeatureImage('');
-        showMediaMsg('Feature image removed.');
-      });
-
-      ta?.addEventListener('input', syncThumbFromBody);
+    const setFeatureImage = (url) => {
+      const cleanUrl = String(url || '').trim();
+      const alt = getTitle() || getPath() || 'Feature image';
+      const current = String(ta.value || '');
+      const stripped = current.replace(FEATURE_RE, '');
+      if (!cleanUrl) {
+        ta.value = stripped;
+      } else {
+        const line = `![${alt}](${cleanUrl})`;
+        ta.value = stripped ? `${line}\n\n${stripped.replace(/^\n+/, '')}` : `${line}\n`;
+      }
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
       syncThumbFromBody();
-    }
+    };
+
+    const showMediaMsg = (txt, isErr = false) => {
+      if (!mediaMsg) return;
+      mediaMsg.textContent = txt;
+      mediaMsg.dataset.kind = isErr ? 'err' : 'ok';
+    };
+
+    pickBtn?.addEventListener('click', () => fileInp?.click());
+
+    fileInp?.addEventListener('change', async () => {
+      const file = fileInp.files?.[0];
+      if (!file) return;
+      const pgPath = getPath() || getTitle() || (draftSlug ||= `wiki-${Date.now()}`);
+      pickBtn.disabled = true;
+      showMediaMsg('Uploading...');
+      try {
+        const fd = new FormData();
+        fd.append('path', pgPath);
+        fd.append('file', file, file.name);
+        const headers = {};
+        const token = getAdminToken();
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch('/api/edgerunners/wiki-image/upload', { method: 'POST', headers, body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
+        if (urlInp) urlInp.value = data.url || '';
+        setFeatureImage(data.url);
+        showMediaMsg('Feature image uploaded.');
+      } catch (err) {
+        showMediaMsg(err instanceof Error ? err.message : 'Upload failed.', true);
+      } finally {
+        pickBtn.disabled = false;
+        fileInp.value = '';
+      }
+    });
+
+    setUrlBtn?.addEventListener('click', () => {
+      const url = String(urlInp?.value || '').trim();
+      if (!url || !/^(https?:\/\/|\/)/i.test(url)) {
+        showMediaMsg('Enter a valid http(s):// or / image URL.', true);
+        urlInp?.focus();
+        return;
+      }
+      setFeatureImage(url);
+      showMediaMsg('Feature image updated.');
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      if (urlInp) urlInp.value = '';
+      setFeatureImage('');
+      showMediaMsg('Feature image removed.');
+    });
+
+    ta.addEventListener('input', syncThumbFromBody);
+    syncThumbFromBody();
+  }
+
+  function mountWikiEditFeatureImageUI() {
+    const mainEditor = document.getElementById('main-editor');
+    if (!mainEditor) return;
+    const form = mainEditor.querySelector('form');
+    const titleEl = mainEditor.querySelector('#edit-title');
+    if (!form || !titleEl || form.dataset.edFeatureInit) return;
+    form.dataset.edFeatureInit = '1';
+    mountWikiFeatureImage(form, {
+      getPath: () => {
+        const m = /\/wiki\/edit\/(.+)$/.exec(location.pathname || '');
+        return m ? decodeURIComponent(m[1]) : String(titleEl.value || '').trim();
+      },
+      getTitle: () => String(titleEl.value || '').trim(),
+    });
   }
 
   function syncAdminEnhancements() {
@@ -812,6 +829,7 @@
     mountNewJobUI();
     mountDiscardJobUI();
     mountWikiCreatePreviewUI();
+    mountWikiEditFeatureImageUI();
     mountDataPoolSettingsUI();
     mountDbRowClick();
   }

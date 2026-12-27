@@ -598,10 +598,15 @@ button.danger:hover, .btn-danger:hover {
   }
 }
 
+#main-editor .wiki-media-panel {
+  display: none !important;
+}
+
 .ed-wiki-tools {
   grid-column: 1 / -1;
   order: 4;
   display: block;
+  margin: 14px 0;
 }
 
 .ed-wt-card {
