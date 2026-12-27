@@ -32,6 +32,10 @@ function safeWikiHref(raw: string): string | null {
 
 function formatInlineMd(raw: string): string {
   return esc(raw)
+    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, href) => {
+      const safe = safeWikiHref(String(href));
+      return safe ? `<img src="${esc(safe)}" alt="${alt}">` : alt;
+    })
     .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, (_m, target, label) =>
       `<a href="/wiki/${esc(String(target).trim())}">${label}</a>`)
     .replace(/\[\[([^\]]+)\]\]/g, (_m, target) =>
@@ -44,13 +48,62 @@ function formatInlineMd(raw: string): string {
     .replace(/`([^`]+)`/g, "<code>$1</code>");
 }
 
+function renderInfoboxHtml(blockLines: string[]): string {
+  let title = "";
+  let image = "";
+  let caption = "";
+  const rows: string[] = [];
+
+  for (const raw of blockLines) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith("//")) {
+      const sec = line.slice(2).trim();
+      if (sec) rows.push(`<tr><th colspan="2" class="ib-head">${esc(sec)}</th></tr>`);
+      continue;
+    }
+    const kv = /^([^:]+):\s*(.*)$/.exec(line);
+    if (!kv) continue;
+    const key = kv[1].trim();
+    const val = kv[2].trim();
+    const klc = key.toLowerCase();
+    if (klc === "title") title = val;
+    else if (klc === "image") {
+      const safe = safeWikiHref(val);
+      if (safe) image = safe;
+    } else if (klc === "caption") caption = val;
+    else rows.push(`<tr><th>${esc(key)}</th><td>${formatInlineMd(val)}</td></tr>`);
+  }
+
+  const head = title ? `<caption>${esc(title)}</caption>` : "";
+  const imgRow = image
+    ? `<tr><td colspan="2" class="ib-img"><img src="${esc(image)}" alt="${esc(title || caption || "Infobox image")}"></td></tr>`
+    : "";
+  const capRow = caption
+    ? `<tr><td colspan="2" class="ib-cap">${formatInlineMd(caption)}</td></tr>`
+    : "";
+  return `<div class="tframe ib"><table class="infobox">${head}${imgRow}${capRow}${rows.join("")}</table></div>`;
+}
+
 function mdToHtml(md: string): string {
   const lines = md.replace(/\r\n/g, "\n").split("\n");
   const out: string[] = [];
   let inList = false;
   let inTable = false;
-  for (const raw of lines) {
-    const l = raw.trimEnd();
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trimEnd();
+    if (/^:::infobox\s*$/i.test(l.trim())) {
+      if (inList) { out.push("</ul>"); inList = false; }
+      if (inTable) { out.push("</tbody></table>"); inTable = false; }
+      const boxLines: string[] = [];
+      i++;
+      while (i < lines.length && !/^:::\s*$/.test(lines[i].trim())) {
+        boxLines.push(lines[i]);
+        i++;
+      }
+      out.push(renderInfoboxHtml(boxLines));
+      continue;
+    }
     if (/^\|.+\|$/.test(l.trim())) {
       if (inList) { out.push("</ul>"); inList = false; }
       const cells = l.trim().slice(1, -1).split("|").map((c) => c.trim());

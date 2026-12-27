@@ -550,6 +550,40 @@
     let i = 0;
     while (i < lines.length) {
       const line = lines[i];
+      if (/^:::infobox\s*$/i.test(line.trim())) {
+        i++;
+        let title = '';
+        let image = '';
+        let caption = '';
+        const rows = [];
+        while (i < lines.length && !/^:::\s*$/.test(lines[i].trim())) {
+          const ln = lines[i].trim();
+          i++;
+          if (!ln) continue;
+          if (ln.startsWith('//')) {
+            const sec = ln.slice(2).trim();
+            if (sec) rows.push(`<tr><th colspan="2" class="ib-head">${escHtml(sec)}</th></tr>`);
+            continue;
+          }
+          const kv = /^([^:]+):\s*(.*)$/.exec(ln);
+          if (!kv) continue;
+          const key = kv[1].trim();
+          const val = kv[2].trim();
+          const klc = key.toLowerCase();
+          if (klc === 'title') title = val;
+          else if (klc === 'image' && /^(https?:\/\/|\/)/i.test(val)) image = val;
+          else if (klc === 'caption') caption = val;
+          else rows.push(`<tr><th>${escHtml(key)}</th><td>${inline(val)}</td></tr>`);
+        }
+        i++;
+        const head = title ? `<caption>${escHtml(title)}</caption>` : '';
+        const imgRow = image
+          ? `<tr><td colspan="2" class="ib-img"><img src="${escHtml(image)}" alt="${escHtml(title || caption || 'Infobox image')}"></td></tr>`
+          : '';
+        const capRow = caption ? `<tr><td colspan="2" class="ib-cap">${inline(caption)}</td></tr>` : '';
+        blocks.push(`<div class="tframe ib"><table class="infobox">${head}${imgRow}${capRow}${rows.join('')}</table></div>`);
+        continue;
+      }
       const fMatch = /^@@FENCE_(\d+)@@$/.exec(line.trim());
       if (fMatch) { blocks.push(fenced[Number(fMatch[1])]); i++; continue; }
       if (!line.trim()) { i++; continue; }
