@@ -679,58 +679,89 @@ button.danger:hover, .btn-danger:hover {
   color: #fcee0a;
 }
 
-.ed-wm-hacts {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ed-wm-feature {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.ed-wm-thumb {
-  flex: 0 0 96px;
-  width: 96px;
-  height: 72px;
-  border: 1px solid rgba(0, 240, 255, 0.35);
+.ed-wm-frame {
+  position: relative;
+  width: 100%;
+  max-width: 280px;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 10px;
   background: #04060c;
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
   overflow: hidden;
+  display: grid;
+  place-items: center;
 }
 
-.ed-wm-thumb img {
+.ed-wm-frame::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px dashed rgba(0, 240, 255, 0.28);
+  pointer-events: none;
+}
+
+.ed-wm-frame img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
 
-.ed-wm-controls {
-  flex: 1 1 auto;
-  min-width: 0;
+.ed-wm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  font-family: var(--mono);
+  color: #7693ad;
 }
 
-.ed-wm-urlrow {
+.ed-wm-empty span {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: #ff2a6d;
+}
+
+.ed-wm-empty b {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: #00f0ff;
+}
+
+.ed-wm-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 280px;
+}
+
+.ed-wm-btns button {
+  padding: 6px 10px !important;
+  font-size: 10.5px !important;
+}
+
+.ed-wm-urlbox {
   display: flex;
   gap: 8px;
-  margin-bottom: 8px;
+  max-width: 420px;
+  margin-top: 10px;
 }
 
-.ed-wm-urlrow input {
+.ed-wm-urlbox input {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.ed-wm-urlrow button {
+.ed-wm-urlbox button {
   flex: 0 0 auto;
   padding: 6px 12px !important;
   font-size: 10.5px !important;
 }
 
 .ed-wm-msg {
-  margin: 0 0 8px;
+  margin: 8px 0 0;
   font-family: var(--mono);
   font-size: 11px;
   color: #7693ad;

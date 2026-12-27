@@ -685,24 +685,22 @@
     tools.className = 'ed-wiki-tools';
     tools.innerHTML = `
       <div class="ed-wt-card ed-wt-media">
-        <div class="ed-wt-head">
-          <span>FEATURE IMAGE</span>
-          <div class="ed-wm-hacts">
-            <button type="button" class="secondary outline ed-wm-pick">Upload</button>
-            <button type="button" class="danger ed-wm-clear" hidden>Remove</button>
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="ed-wm-file" hidden>
-          </div>
+        <div class="ed-wt-head"><span>FEATURE IMAGE</span></div>
+        <div class="ed-wm-frame">
+          <div class="ed-wm-empty"><span>NETWATCH // NO SIGNAL</span><b>FEATURE IMAGE</b></div>
+          <img alt="Feature image preview" hidden>
         </div>
-        <div class="ed-wm-feature">
-          <div class="ed-wm-thumb" hidden><img alt="Feature image preview"></div>
-          <div class="ed-wm-controls">
-            <div class="ed-wm-urlrow">
-              <input type="url" class="ed-wm-url" placeholder="https://... or /assets/wiki/... (image URL)">
-              <button type="button" class="secondary outline ed-wm-seturl">Set URL</button>
-            </div>
-            <p class="ed-wm-msg">Single feature image per page. Uploading or setting a URL replaces the current image.</p>
-          </div>
+        <div class="ed-wm-btns">
+          <button type="button" class="primary ed-wm-pick">Upload Image</button>
+          <button type="button" class="primary ed-wm-toggle">Set URL</button>
+          <button type="button" class="secondary outline ed-wm-clear">Clear</button>
         </div>
+        <div class="ed-wm-urlbox" hidden>
+          <input type="url" class="ed-wm-url" placeholder="https://... or /assets/wiki/...">
+          <button type="button" class="primary ed-wm-seturl">Save</button>
+        </div>
+        <p class="ed-wm-msg"></p>
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="ed-wm-file" hidden>
       </div>
     `;
 
@@ -712,12 +710,14 @@
 
     const fileInp = tools.querySelector('.ed-wm-file');
     const pickBtn = tools.querySelector('.ed-wm-pick');
+    const toggleBtn = tools.querySelector('.ed-wm-toggle');
     const clearBtn = tools.querySelector('.ed-wm-clear');
+    const urlBox = tools.querySelector('.ed-wm-urlbox');
     const urlInp = tools.querySelector('.ed-wm-url');
     const setUrlBtn = tools.querySelector('.ed-wm-seturl');
     const mediaMsg = tools.querySelector('.ed-wm-msg');
-    const thumbBox = tools.querySelector('.ed-wm-thumb');
-    const thumbImg = thumbBox?.querySelector('img');
+    const emptyBox = tools.querySelector('.ed-wm-empty');
+    const thumbImg = tools.querySelector('.ed-wm-frame img');
 
     const FEATURE_RE = /^!\[[^\]]*\]\(([^)]+)\)\s*\n?/;
     let draftSlug = '';
@@ -725,15 +725,16 @@
     const syncThumbFromBody = () => {
       const m = FEATURE_RE.exec(String(ta.value || ''));
       const curUrl = m ? m[1].trim() : '';
-      if (curUrl && thumbBox && thumbImg) {
+      if (curUrl && thumbImg && emptyBox) {
         thumbImg.src = curUrl;
-        thumbBox.hidden = false;
-        if (clearBtn) clearBtn.hidden = false;
+        thumbImg.hidden = false;
+        emptyBox.hidden = true;
+        if (clearBtn) clearBtn.disabled = false;
         if (urlInp && !urlInp.value) urlInp.value = curUrl;
       } else {
-        if (thumbBox) thumbBox.hidden = true;
-        if (thumbImg) thumbImg.removeAttribute('src');
-        if (clearBtn) clearBtn.hidden = true;
+        if (thumbImg) { thumbImg.hidden = true; thumbImg.removeAttribute('src'); }
+        if (emptyBox) emptyBox.hidden = false;
+        if (clearBtn) clearBtn.disabled = true;
       }
     };
 
@@ -760,6 +761,12 @@
 
     pickBtn?.addEventListener('click', () => fileInp?.click());
 
+    toggleBtn?.addEventListener('click', () => {
+      if (!urlBox) return;
+      urlBox.hidden = !urlBox.hidden;
+      if (!urlBox.hidden) urlInp?.focus();
+    });
+
     fileInp?.addEventListener('change', async () => {
       const file = fileInp.files?.[0];
       if (!file) return;
@@ -777,6 +784,7 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
         if (urlInp) urlInp.value = data.url || '';
+        if (urlBox) urlBox.hidden = true;
         setFeatureImage(data.url);
         showMediaMsg('Feature image uploaded.');
       } catch (err) {
@@ -794,14 +802,16 @@
         urlInp?.focus();
         return;
       }
+      if (urlBox) urlBox.hidden = true;
       setFeatureImage(url);
       showMediaMsg('Feature image updated.');
     });
 
     clearBtn?.addEventListener('click', () => {
       if (urlInp) urlInp.value = '';
+      if (urlBox) urlBox.hidden = true;
       setFeatureImage('');
-      showMediaMsg('Feature image removed.');
+      showMediaMsg('Feature image cleared.');
     });
 
     ta.addEventListener('input', syncThumbFromBody);
