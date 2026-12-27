@@ -524,10 +524,11 @@ button.danger:hover, .btn-danger:hover {
 .ed-wp-fig img,
 .ed-wp-body img {
   display: block;
-  width: 100%;
-  height: 320px;
-  object-fit: cover;
-  object-position: center;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 320px !important;
+  object-fit: cover !important;
+  object-position: center !important;
   background: #04060c;
   border: 1px solid rgba(0, 240, 255, 0.35);
 }
@@ -709,10 +710,11 @@ button.danger:hover, .btn-danger:hover {
 }
 
 .ed-wm-frame img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center !important;
   display: block;
 }
 
