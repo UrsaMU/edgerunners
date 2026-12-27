@@ -681,6 +681,64 @@
         getTitle: () => String(mainCreate.querySelector('#create-title')?.value || '').trim(),
       });
     }
+
+    // ── Organize .create-meta & add Edit-page parity options (featured, bgImage, home, heading, rule) ──
+    const createMeta = mainCreate.querySelector('.create-meta');
+    if (createMeta && !createMeta.querySelector('.ed-cm-flags')) {
+      const flags = document.createElement('div');
+      flags.className = 'ed-cm-flags';
+
+      const draftRow = createMeta.querySelector('.chk-row');
+      if (draftRow) flags.appendChild(draftRow);
+
+      const mkOpt = (name, label, checked = false) => {
+        const lbl = document.createElement('label');
+        lbl.className = 'chk-row';
+        lbl.innerHTML = `<input type="checkbox" class="chk" data-ed-wiki-opt="${name}"${checked ? ' checked' : ''}><span>${label}</span>`;
+        return lbl;
+      };
+
+      const featuredLbl = mkOpt('featured', 'Featured (left menu on public site)');
+      const bgLbl = mkOpt('bgImage', 'Background image (home-height layout)');
+      const homeLbl = mkOpt('home', 'Home page (shown at "/")');
+      const headingLbl = mkOpt('heading', 'Show page title (auto H1)', true);
+      const ruleLbl = mkOpt('rule', 'Divider under page title');
+
+      flags.append(featuredLbl, bgLbl, homeLbl, headingLbl, ruleLbl);
+
+      const headingInp = headingLbl.querySelector('input');
+      const ruleInp = ruleLbl.querySelector('input');
+      headingInp?.addEventListener('change', () => {
+        if (ruleInp) ruleInp.disabled = !headingInp.checked;
+      });
+
+      const lockLbl = createMeta.querySelector('label[for="create-lock"]');
+      if (lockLbl) lockLbl.insertAdjacentElement('afterend', flags);
+      else createMeta.appendChild(flags);
+
+      if (!window.__edWikiFetchPatched) {
+        window.__edWikiFetchPatched = true;
+        const origFetch = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+          try {
+            const url = typeof input === 'string' ? input : input?.url || '';
+            const method = (init?.method || 'GET').toUpperCase();
+            if (method === 'POST' && /\/api\/v1\/wiki\/?$/.test(url) && typeof init?.body === 'string') {
+              const mc = document.getElementById('main-create');
+              if (mc) {
+                const payload = JSON.parse(init.body);
+                mc.querySelectorAll('input[data-ed-wiki-opt]').forEach((cb) => {
+                  const key = cb.dataset.edWikiOpt;
+                  if (key) payload[key] = !!cb.checked;
+                });
+                init = { ...init, body: JSON.stringify(payload) };
+              }
+            }
+          } catch {}
+          return origFetch(input, init);
+        };
+      }
+    }
   }
 
   function mountWikiFeatureImage(container, { getPath, getTitle }) {

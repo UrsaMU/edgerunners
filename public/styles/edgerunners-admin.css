@@ -574,10 +574,10 @@ button.danger:hover, .btn-danger:hover {
 
 #main-create .create-meta {
   display: grid !important;
-  grid-template-columns: 1.4fr 1fr auto;
-  gap: 14px 18px;
-  align-items: end;
-  padding: 14px 16px !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 20px;
+  align-items: start;
+  padding: 16px 18px !important;
   background: rgba(5, 8, 16, 0.85) !important;
   border: 1px solid rgba(0, 240, 255, 0.28) !important;
   border-radius: 0 !important;
@@ -588,8 +588,28 @@ button.danger:hover, .btn-danger:hover {
   margin: 0 !important;
 }
 
-#main-create .create-meta > .chk-row {
-  padding-bottom: 8px;
+#main-create .create-meta > label[for="create-tags"] {
+  grid-column: 1;
+}
+
+#main-create .create-meta > label[for="create-lock"] {
+  grid-column: 2;
+}
+
+#main-create .ed-cm-flags {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(0, 240, 255, 0.22);
+}
+
+#main-create .ed-cm-flags .chk-row {
+  margin: 0 !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 #main-create .create-meta > p {
@@ -610,8 +630,13 @@ button.danger:hover, .btn-danger:hover {
 @media (max-width: 768px) {
   #main-create .create-main,
   #main-create .create-meta,
+  #main-create .ed-cm-flags,
   #main-create .ed-wiki-tools {
     grid-template-columns: 1fr;
+  }
+  #main-create .create-meta > label[for="create-tags"],
+  #main-create .create-meta > label[for="create-lock"] {
+    grid-column: 1;
   }
 }
 
