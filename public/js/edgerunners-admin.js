@@ -529,6 +529,13 @@
       out = out.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, label) =>
         `<a href="/wiki/${encodeURIComponent(target.trim())}" target="_blank" rel="noopener">${label || target}</a>`
       );
+      out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => {
+        const u = url.trim();
+        if (/^(https?:\/\/|\/)/i.test(u)) {
+          return `<figure class="ed-wp-fig"><img src="${escHtml(u)}" alt="${alt}"></figure>`;
+        }
+        return alt;
+      });
       out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
         const u = url.trim();
         if (/^(https?:\/\/|\/|#)/i.test(u)) {

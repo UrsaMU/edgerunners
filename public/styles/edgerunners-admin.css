@@ -516,6 +516,19 @@ button.danger:hover, .btn-danger:hover {
   font-style: italic;
 }
 
+.ed-wp-fig {
+  margin: 0 0 14px;
+}
+
+.ed-wp-fig img,
+.ed-wp-body img {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  border: 1px solid rgba(0, 240, 255, 0.35);
+}
+
 /* ── Create Wiki Page (#main-create) MediaWiki Reorg ─────────────────────── */
 #main-create .create-layout {
   display: flex !important;
