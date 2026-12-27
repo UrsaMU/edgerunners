@@ -515,12 +515,6 @@
     if (!src.trim()) return '<p class="ed-wp-empty">Nothing to preview yet. Write some markdown below.</p>';
     const blocks = [];
     const fenced = [];
-    const withTokens = src.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
-      const idx = fenced.length;
-      fenced.push(`<pre><code${lang ? ` class="lang-${escHtml(lang)}"` : ''}>${escHtml(code.replace(/\n$/, ''))}</code></pre>`);
-      return `\n@@FENCE_${idx}@@\n`;
-    });
-
     const inline = (txt) => {
       let out = escHtml(txt);
       out = out.replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`);
@@ -546,44 +540,71 @@
       return out;
     };
 
-    const lines = withTokens.split('\n');
-    let i = 0;
-    while (i < lines.length) {
-      const line = lines[i];
-      if (/^:::infobox\s*$/i.test(line.trim())) {
-        i++;
-        let title = '';
-        let image = '';
-        let caption = '';
-        const rows = [];
-        while (i < lines.length && !/^:::\s*$/.test(lines[i].trim())) {
-          const ln = lines[i].trim();
-          i++;
-          if (!ln) continue;
-          if (ln.startsWith('//')) {
-            const sec = ln.slice(2).trim();
-            if (sec) rows.push(`<tr><th colspan="2" class="ib-head">${escHtml(sec)}</th></tr>`);
-            continue;
-          }
-          const kv = /^([^:]+):\s*(.*)$/.exec(ln);
-          if (!kv) continue;
-          const key = kv[1].trim();
-          const val = kv[2].trim();
-          const klc = key.toLowerCase();
+    const renderInfobox = (rawBlock) => {
+      let title = '';
+      let image = '';
+      let caption = '';
+      const rows = [];
+      for (const raw of String(rawBlock || '').split('\n')) {
+        const ln = raw.trim();
+        if (!ln) continue;
+        const h1 = /^#\s+(.+)$/.exec(ln);
+        if (h1) { title = h1[1].trim(); continue; }
+        const hSec = /^(?:###+|\/\/)\s*(.+)$/.exec(ln);
+        if (hSec) { rows.push(`<tr><th colspan="2" class="ib-head">${escHtml(hSec[1].trim())}</th></tr>`); continue; }
+        const mdImg = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(ln);
+        if (mdImg) {
+          if (/^(https?:\/\/|\/)/i.test(mdImg[2].trim())) image = mdImg[2].trim();
+          if (mdImg[1].trim()) caption = mdImg[1].trim();
+          continue;
+        }
+        const altImg = /^!\(([^)]+)\)\[([^\]]*)\]$/.exec(ln);
+        if (altImg) {
+          if (/^(https?:\/\/|\/)/i.test(altImg[1].trim())) image = altImg[1].trim();
+          if (altImg[2].trim()) caption = altImg[2].trim();
+          continue;
+        }
+        const kv = /^([A-Za-z0-9 _/-]{1,32}):\s+(.+)$/.exec(ln);
+        if (kv) {
+          const key = kv[1].trim(), val = kv[2].trim(), klc = key.toLowerCase();
           if (klc === 'title') title = val;
           else if (klc === 'image' && /^(https?:\/\/|\/)/i.test(val)) image = val;
           else if (klc === 'caption') caption = val;
           else rows.push(`<tr><th>${escHtml(key)}</th><td>${inline(val)}</td></tr>`);
+          continue;
         }
-        i++;
-        const head = title ? `<caption>${escHtml(title)}</caption>` : '';
-        const imgRow = image
-          ? `<tr><td colspan="2" class="ib-img"><img src="${escHtml(image)}" alt="${escHtml(title || caption || 'Infobox image')}"></td></tr>`
-          : '';
-        const capRow = caption ? `<tr><td colspan="2" class="ib-cap">${inline(caption)}</td></tr>` : '';
-        blocks.push(`<div class="tframe ib"><table class="infobox">${head}${imgRow}${capRow}${rows.join('')}</table></div>`);
-        continue;
+        rows.push(`<tr><td colspan="2" class="ib-text">${inline(ln)}</td></tr>`);
       }
+      const head = title ? `<caption>${escHtml(title)}</caption>` : '';
+      const imgRow = image
+        ? `<tr><td colspan="2" class="ib-img"><img src="${escHtml(image)}" alt="${escHtml(title || caption || 'Infobox image')}"></td></tr>`
+        : '';
+      const capRow = caption ? `<tr><td colspan="2" class="ib-cap">${inline(caption)}</td></tr>` : '';
+      return `<div class="tframe ib"><table class="infobox">${head}${imgRow}${capRow}${rows.join('')}</table></div>`;
+    };
+
+    const withBoxes = src
+      .replace(/```infobox\n([\s\S]*?)```/gi, (_, body) => {
+        const idx = fenced.length;
+        fenced.push(renderInfobox(body));
+        return `\n@@FENCE_${idx}@@\n`;
+      })
+      .replace(/:::infobox\n([\s\S]*?):::/gi, (_, body) => {
+        const idx = fenced.length;
+        fenced.push(renderInfobox(body));
+        return `\n@@FENCE_${idx}@@\n`;
+      });
+
+    const withTokens = withBoxes.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+      const idx = fenced.length;
+      fenced.push(`<pre><code${lang ? ` class="lang-${escHtml(lang)}"` : ''}>${escHtml(code.replace(/\n$/, ''))}</code></pre>`);
+      return `\n@@FENCE_${idx}@@\n`;
+    });
+
+    const lines = withTokens.split('\n');
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
       const fMatch = /^@@FENCE_(\d+)@@$/.exec(line.trim());
       if (fMatch) { blocks.push(fenced[Number(fMatch[1])]); i++; continue; }
       if (!line.trim()) { i++; continue; }

@@ -577,6 +577,12 @@ button.danger:hover, .btn-danger:hover {
   text-align: center;
 }
 
+.ed-wp-body .infobox .ib-text {
+  font-size: 12.5px;
+  color: #cfe3ef;
+  line-height: 1.5;
+}
+
 .ed-wp-body .infobox .ib-head {
   background: linear-gradient(90deg, rgba(255, 42, 109, 0.3), rgba(0, 240, 255, 0.12) 45%, transparent);
   color: #00f0ff;

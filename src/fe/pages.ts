@@ -57,22 +57,44 @@ function renderInfoboxHtml(blockLines: string[]): string {
   for (const raw of blockLines) {
     const line = raw.trim();
     if (!line) continue;
-    if (line.startsWith("//")) {
-      const sec = line.slice(2).trim();
-      if (sec) rows.push(`<tr><th colspan="2" class="ib-head">${esc(sec)}</th></tr>`);
+    const h1 = /^#\s+(.+)$/.exec(line);
+    if (h1) {
+      title = h1[1].trim();
       continue;
     }
-    const kv = /^([^:]+):\s*(.*)$/.exec(line);
-    if (!kv) continue;
-    const key = kv[1].trim();
-    const val = kv[2].trim();
-    const klc = key.toLowerCase();
-    if (klc === "title") title = val;
-    else if (klc === "image") {
-      const safe = safeWikiHref(val);
+    const hSec = /^(?:###+|\/\/)\s*(.+)$/.exec(line);
+    if (hSec) {
+      rows.push(`<tr><th colspan="2" class="ib-head">${esc(hSec[1].trim())}</th></tr>`);
+      continue;
+    }
+    const mdImg = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(line);
+    if (mdImg) {
+      const safe = safeWikiHref(mdImg[2].trim());
       if (safe) image = safe;
-    } else if (klc === "caption") caption = val;
-    else rows.push(`<tr><th>${esc(key)}</th><td>${formatInlineMd(val)}</td></tr>`);
+      if (mdImg[1].trim()) caption = mdImg[1].trim();
+      continue;
+    }
+    const altImg = /^!\(([^)]+)\)\[([^\]]*)\]$/.exec(line);
+    if (altImg) {
+      const safe = safeWikiHref(altImg[1].trim());
+      if (safe) image = safe;
+      if (altImg[2].trim()) caption = altImg[2].trim();
+      continue;
+    }
+    const kv = /^([A-Za-z0-9 _/-]{1,32}):\s+(.+)$/.exec(line);
+    if (kv) {
+      const key = kv[1].trim();
+      const val = kv[2].trim();
+      const klc = key.toLowerCase();
+      if (klc === "title") title = val;
+      else if (klc === "image") {
+        const safe = safeWikiHref(val);
+        if (safe) image = safe;
+      } else if (klc === "caption") caption = val;
+      else rows.push(`<tr><th>${esc(key)}</th><td>${formatInlineMd(val)}</td></tr>`);
+      continue;
+    }
+    rows.push(`<tr><td colspan="2" class="ib-text">${formatInlineMd(line)}</td></tr>`);
   }
 
   const head = title ? `<caption>${esc(title)}</caption>` : "";
@@ -92,12 +114,15 @@ function mdToHtml(md: string): string {
   let inTable = false;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i].trimEnd();
-    if (/^:::infobox\s*$/i.test(l.trim())) {
+    const isFenceBox = /^```infobox\s*$/i.test(l.trim());
+    const isColonBox = /^:::infobox\s*$/i.test(l.trim());
+    if (isFenceBox || isColonBox) {
       if (inList) { out.push("</ul>"); inList = false; }
       if (inTable) { out.push("</tbody></table>"); inTable = false; }
+      const endRe = isFenceBox ? /^```\s*$/ : /^:::\s*$/;
       const boxLines: string[] = [];
       i++;
-      while (i < lines.length && !/^:::\s*$/.test(lines[i].trim())) {
+      while (i < lines.length && !endRe.test(lines[i].trim())) {
         boxLines.push(lines[i]);
         i++;
       }
