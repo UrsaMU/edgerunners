@@ -1,0 +1,13 @@
+<svg viewBox="0 0 600 52" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <path d="M12 1.5H404L412 7.5H588L598.5 18V50.5H196L188 44.5H1.5V12Z" fill="#05040a" fill-opacity=".38" stroke="#00f0ff" stroke-opacity=".4" stroke-width="1" vector-effect="non-scaling-stroke"/>
+  <path d="M0 26V11L11 0H52" stroke="#00f0ff" stroke-width="2" vector-effect="non-scaling-stroke"/>
+  <path d="M600 30V52H556" stroke="#ff2a6d" stroke-width="2" vector-effect="non-scaling-stroke"/>
+  <path d="M412 7.5H470" stroke="#00f0ff" stroke-opacity=".8" stroke-width="2" vector-effect="non-scaling-stroke"/>
+  <g fill="#00f0ff">
+    <rect x="204" y="49" width="90" height="3" opacity=".55"/>
+    <rect x="300" y="49" width="6" height="3" opacity=".55"/>
+    <rect x="311" y="49" width="3" height="3" opacity=".55"/>
+    <rect x="0" y="40" width="4" height="4" opacity=".7"/>
+  </g>
+  <g fill="#ff2a6d" opacity=".6"><rect x="520" y="2" width="1.5" height="4"/><rect x="525" y="2" width="3" height="4"/><rect x="531" y="2" width="1" height="4"/><rect x="535" y="2" width="2.5" height="4"/><rect x="541" y="2" width="1.5" height="4"/></g>
+</svg>

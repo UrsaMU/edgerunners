@@ -1,0 +1,12 @@
+{
+  "configured": true,
+  "priorityLabel": "DATA POOL // PRIORITY SHARDS",
+  "prioritySlugs": [
+    "home"
+  ],
+  "hiddenSlugs": [],
+  "hiddenSections": [
+    "commands",
+    "help"
+  ]
+}

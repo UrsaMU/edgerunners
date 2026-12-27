@@ -1,0 +1,14 @@
+.deno/
+.vscode/.deno/
+.DS_Store
+.env
+data/*.db
+data/*.db-*
+data/typegraph.db/
+data/images/
+config/config.json
+node_modules/
+public/assets/avatars/*
+!public/assets/avatars/.gitkeep
+run/
+logs/
