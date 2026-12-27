@@ -111,8 +111,8 @@ async function themedAdminHandler(
     const html = await res.text();
     const inject =
       '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">' +
-      '<link rel="stylesheet" href="/styles/edgerunners-admin.css?v=17">' +
-      '<script src="/js/edgerunners-admin.js?v=17" defer></script>';
+      '<link rel="stylesheet" href="/styles/edgerunners-admin.css?v=18">' +
+      '<script src="/js/edgerunners-admin.js?v=18" defer></script>';
     const patched = html.includes("</head>")
       ? html.replace("</head>", `${inject}\n</head>`)
       : `${inject}\n${html}`;

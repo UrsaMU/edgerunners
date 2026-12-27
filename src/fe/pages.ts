@@ -594,6 +594,10 @@ export async function renderWikiPage(
     }
   }
 
+  const editHref = user?.isStaff && safeSlug
+    ? `/admin/wiki/edit/${safeSlug.split("/").map(encodeURIComponent).join("/")}`
+    : undefined;
+
   return htmlRes(
     renderShell({
       title: pageTitle,
@@ -601,6 +605,7 @@ export async function renderWikiPage(
       path: pathname,
       user,
       wikiTitle: pageTitle,
+      wikiEditHref: editHref,
       bodyHtml: mdToHtml(md),
       sidebarHtml,
     }),

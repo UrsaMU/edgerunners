@@ -17,6 +17,7 @@ export interface ShellOpts {
   bodyHtml: string;
   sidebarHtml?: string;
   wikiTitle?: string;
+  wikiEditHref?: string;
   extraHead?: string;
   extraScripts?: string;
   bodyClass?: string;
@@ -145,7 +146,7 @@ export function renderShell(opts: ShellOpts): string {
   <div class="wrap wiki">
     <div class="mw-body" id="mw-body">
       <div class="mw-tabs">
-        <div><ul><li class="selected"><a href="${esc(opts.path)}">DATA POOL</a></li></ul></div>
+        <div><ul><li class="selected"><a href="${esc(opts.path)}">DATA POOL</a></li>${opts.wikiEditHref ? `<li><a href="${esc(opts.wikiEditHref)}">EDIT</a></li>` : ""}</ul></div>
         <div class="mw-tabs-r">
           <form role="search" id="wsearch" action="/wiki">
             <div class="sx">

@@ -1071,13 +1071,26 @@
     if (!mainEditor) return;
     const form = mainEditor.querySelector('form');
     const titleEl = mainEditor.querySelector('#edit-title');
-    if (!form || !titleEl || form.dataset.edFeatureInit) return;
+    if (!form || !titleEl) return;
+
+    const m = /\/wiki\/edit\/(.+)$/.exec(location.pathname || '');
+    const pagePath = m ? decodeURIComponent(m[1]) : String(titleEl.value || '').trim();
+
+    const headerActions = mainEditor.querySelector('.editor-header .editor-actions');
+    if (headerActions && pagePath && !headerActions.querySelector('.ed-wiki-view-live')) {
+      const liveLink = document.createElement('a');
+      liveLink.className = 'secondary outline ed-wiki-view-live';
+      liveLink.href = '/wiki/' + pagePath.split('/').map(encodeURIComponent).join('/');
+      liveLink.target = '_blank';
+      liveLink.rel = 'noopener';
+      liveLink.textContent = 'View live';
+      headerActions.prepend(liveLink);
+    }
+
+    if (form.dataset.edFeatureInit) return;
     form.dataset.edFeatureInit = '1';
     mountWikiFeatureImage(form, {
-      getPath: () => {
-        const m = /\/wiki\/edit\/(.+)$/.exec(location.pathname || '');
-        return m ? decodeURIComponent(m[1]) : String(titleEl.value || '').trim();
-      },
+      getPath: () => pagePath,
       getTitle: () => String(titleEl.value || '').trim(),
     });
   }
