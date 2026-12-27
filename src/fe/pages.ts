@@ -303,12 +303,19 @@ export interface WikiEntry {
   section: string;
 }
 
+export interface DataPoolCategory {
+  id: string;
+  name: string;
+  slugs: string[];
+}
+
 export interface DataPoolSettings {
   configured: boolean;
   priorityLabel: string;
   prioritySlugs: string[];
   hiddenSlugs: string[];
   hiddenSections: string[];
+  categories?: DataPoolCategory[];
 }
 
 const DATAPOOL_SETTINGS_PATH = join(Deno.cwd(), "data", "datapool.json");
@@ -338,6 +345,18 @@ export async function loadDataPoolSettings(): Promise<DataPoolSettings> {
       hiddenSections: Array.isArray(parsed?.hiddenSections)
         ? parsed.hiddenSections.map((s: unknown) => String(s))
         : [],
+      categories: Array.isArray(parsed?.categories)
+        ? parsed.categories
+          // deno-lint-ignore no-explicit-any
+          .map((c: any) => ({
+            id: String(c?.id || c?.name || "").trim(),
+            name: String(c?.name || "").trim(),
+            slugs: Array.isArray(c?.slugs)
+              ? c.slugs.map((s: unknown) => String(s).trim()).filter(Boolean)
+              : [],
+          }))
+          .filter((c: DataPoolCategory) => c.name.length > 0)
+        : undefined,
     };
   } catch {
     return defaults;
@@ -477,6 +496,85 @@ function renderDpCard(entry: WikiEntry, idx: number, withMedia = false): string 
   </a>`;
 }
 
+const SECTION_ORDER = ["general", "locations", "lore", "rules", "commands", "help"];
+
+const SECTION_LABELS: Record<string, string> = {
+  general: "NET // ARCHIVES",
+  locations: "LOCATIONS // DISTRICTS",
+  lore: "LORE // FILES",
+  rules: "RULES // PROTOCOLS",
+  commands: "COMMANDS // INTERFACE",
+  help: "HELP // SUPPORT",
+};
+
+function sortEntriesSensibly(list: WikiEntry[]): WikiEntry[] {
+  return [...list].sort((a, b) => {
+    if (a.slug === "home") return -1;
+    if (b.slug === "home") return 1;
+    return a.title.localeCompare(b.title);
+  });
+}
+
+function buildDataPoolGroups(
+  publicEntries: WikiEntry[],
+  dpSettings: DataPoolSettings,
+): { id: string; label: string; items: WikiEntry[] }[] {
+  const hiddenSlugs = new Set(dpSettings.hiddenSlugs);
+  const hiddenSections = new Set(dpSettings.hiddenSections);
+  const bySlug = new Map(publicEntries.map((e) => [e.slug, e]));
+  const used = new Set<string>();
+  const groups: { id: string; label: string; items: WikiEntry[] }[] = [];
+
+  if (Array.isArray(dpSettings.categories) && dpSettings.categories.length > 0) {
+    for (const cat of dpSettings.categories) {
+      const items: WikiEntry[] = [];
+      for (const slug of cat.slugs) {
+        if (used.has(slug) || hiddenSlugs.has(slug)) continue;
+        const entry = bySlug.get(slug);
+        if (!entry) continue;
+        used.add(slug);
+        items.push(entry);
+      }
+      if (items.length) {
+        groups.push({ id: cat.id || cat.name, label: cat.name, items });
+      }
+    }
+  }
+
+  const remaining = publicEntries.filter(
+    (e) => !used.has(e.slug) && !hiddenSlugs.has(e.slug) && !hiddenSections.has(e.section),
+  );
+
+  const bySec = new Map<string, WikiEntry[]>();
+  for (const e of remaining) {
+    const arr = bySec.get(e.section) ?? [];
+    arr.push(e);
+    bySec.set(e.section, arr);
+  }
+
+  const secKeys = Array.from(bySec.keys()).sort((a, b) => {
+    const ia = SECTION_ORDER.indexOf(a);
+    const ib = SECTION_ORDER.indexOf(b);
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    if (ia >= 0) return -1;
+    if (ib >= 0) return 1;
+    return a.localeCompare(b);
+  });
+
+  for (const sec of secKeys) {
+    const items = sortEntriesSensibly(bySec.get(sec) ?? []);
+    if (items.length) {
+      groups.push({
+        id: sec,
+        label: SECTION_LABELS[sec] || `${sec.toUpperCase()} // SHARDS`,
+        items,
+      });
+    }
+  }
+
+  return groups;
+}
+
 export async function renderWikiPage(
   pathname: string,
   user: FeUser | null,
@@ -484,22 +582,27 @@ export async function renderWikiPage(
 ): Promise<Response> {
   const wikiRoot = join(Deno.cwd(), "wiki");
   const entries = await loadWikiEntries(wikiRoot, user);
-  const sidebarItems = entries.map(
-    (e) =>
-      `<li><a href="/wiki/${esc(e.slug)}">${esc(e.title)}</a></li>`,
+  const publicEntries = entries.filter(
+    (e) => !e.draft && e.readLock === "public",
   );
-  const sidebarHtml = `<div class="portlet"><h3>DATA POOL</h3><ul>${
-    sidebarItems.join("") || '<li><a href="/wiki/home">Home</a></li>'
-  }</ul></div>`;
+  const dpSettings = await loadDataPoolSettings();
+  const dpGroups = buildDataPoolGroups(publicEntries, dpSettings);
+
+  const sidebarHtml = dpGroups.length
+    ? dpGroups
+      .map((g) => `<div class="portlet"><h3>${esc(g.label)}</h3><ul>${
+        g.items.map((e) => `<li><a href="/wiki/${esc(e.slug)}">${esc(e.title)}</a></li>`).join("")
+      }</ul></div>`)
+      .join("")
+    : '<div class="portlet"><h3>DATA POOL</h3><ul><li><a href="/wiki/home">Home</a></li></ul></div>';
 
   const rawSlug = pathname.replace(/^\/wiki\/?/, "").replace(/\.md$/i, "");
   const isHub = rawSlug === "" || rawSlug.toLowerCase() === "data_pool";
 
   if (isHub) {
-    const dpSettings = await loadDataPoolSettings();
     const hiddenSlugs = new Set(dpSettings.hiddenSlugs);
     const hiddenSections = new Set(dpSettings.hiddenSections);
-    const visibleEntries = entries.filter((e) =>
+    const visibleEntries = publicEntries.filter((e) =>
       !hiddenSlugs.has(e.slug) && !hiddenSections.has(e.section)
     );
 
@@ -524,45 +627,12 @@ export async function renderWikiPage(
       }</div>
       </div>`;
     } else {
-      const prioritySet = new Set(dpSettings.prioritySlugs);
-      const priorityList = dpSettings.configured
-        ? visibleEntries.filter((e) => prioritySet.has(e.slug))
-        : (visibleEntries.filter((e) => e.featured).length
-          ? visibleEntries.filter((e) => e.featured)
-          : visibleEntries.slice(0, 2));
-      const prioritySlugs = new Set(priorityList.map((e) => e.slug));
-      const priorityHtml = priorityList.length
-        ? `<div class="dp-section">
-        <div class="dp-sec-label">${esc(dpSettings.priorityLabel || "DATA POOL // PRIORITY SHARDS")}</div>
-        <div class="dp-cards">${
-          priorityList.map((e, i) => renderDpCard(e, i, true)).join("")
-        }</div>
-      </div>`
-        : "";
-
-      const groups = new Map<string, WikiEntry[]>();
-      for (const e of visibleEntries) {
-        if (prioritySlugs.has(e.slug)) continue;
-        const list = groups.get(e.section) ?? [];
-        list.push(e);
-        groups.set(e.section, list);
-      }
-
-      const sectionLabels: Record<string, string> = {
-        rules: "RULES // PROTOCOLS",
-        commands: "COMMANDS // INTERFACE",
-        help: "HELP // SUPPORT",
-        general: "NET // ARCHIVES",
-      };
-
-      const groupHtml = Array.from(groups.entries())
-        .map(([sec, list]) => `<div class="dp-section">
-          <div class="dp-sec-label">${esc(sectionLabels[sec] || `${sec.toUpperCase()} // SHARDS`)}</div>
-          <div class="dp-cards">${list.map((e, i) => renderDpCard(e, i, false)).join("")}</div>
+      mainSections = dpGroups
+        .map((g, gi) => `<div class="dp-section">
+          <div class="dp-sec-label">${esc(g.label)}</div>
+          <div class="dp-cards">${g.items.map((e, i) => renderDpCard(e, i, gi === 0 && i === 0)).join("")}</div>
         </div>`)
-        .join("");
-
-      mainSections = priorityHtml + groupHtml ||
+        .join("") ||
         `<div class="dp-section"><div class="dp-sec-label">DATA POOL</div><p>No Data Pool shards are currently visible.</p></div>`;
     }
 

@@ -365,10 +365,13 @@ export async function edgerunnersApiHandler(
     }
     const settings = await loadDataPoolSettings();
     const entries = await loadWikiEntries(join(Deno.cwd(), "wiki"), feUser);
+    const publicEntries = entries.filter(
+      (e) => !e.draft && e.readLock === "public",
+    );
     return json({
       ok: true,
       settings,
-      pages: entries.map((e) => ({
+      pages: publicEntries.map((e) => ({
         slug: e.slug,
         title: e.title,
         section: e.section,
@@ -879,6 +882,20 @@ export async function edgerunnersApiHandler(
     const hiddenSections = Array.isArray(body.hiddenSections)
       ? body.hiddenSections.map((s: unknown) => String(s).trim()).filter(Boolean)
       : [];
+    const categories = Array.isArray(body.categories)
+      ? body.categories
+        // deno-lint-ignore no-explicit-any
+        .map((c: any) => ({
+          id: String(c?.id || c?.name || "").trim(),
+          name: String(c?.name || "").trim(),
+          slugs: Array.isArray(c?.slugs)
+            ? c.slugs.map((s: unknown) => String(s).trim()).filter(Boolean)
+            : [],
+        }))
+        .filter((c: { id: string; name: string; slugs: string[] }) =>
+          c.name.length > 0
+        )
+      : undefined;
 
     const next = {
       configured: true,
@@ -886,6 +903,7 @@ export async function edgerunnersApiHandler(
       prioritySlugs,
       hiddenSlugs,
       hiddenSections,
+      ...(categories ? { categories } : {}),
     };
     await saveDataPoolSettings(next);
     return json({ ok: true, settings: next });

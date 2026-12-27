@@ -12,9 +12,6 @@ rule: true
 tags: []
 ---
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. 
-
-
 ```infobox
 # The Street
 ![Kabuki Night Market](/assets/wiki/inline/Gemini_Generated_Image_fd50b7abf4c6fc39-1798389994939.jpg)
@@ -38,3 +35,5 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor i
 ## See also
 
 - [[related-page]]
+
+<!-- blurb: This is the short description of the place. -->

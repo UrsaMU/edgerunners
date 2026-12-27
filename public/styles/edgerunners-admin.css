@@ -1068,6 +1068,50 @@ button.danger:hover, .btn-danger:hover {
   border-color: #00f0ff;
 }
 
+.ed-dp-catadd {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ed-dp-catadd input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ed-dp-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ed-dp-catrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ed-dp-catrow input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ed-dp-move {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.ed-dp-move button {
+  padding: 4px 8px !important;
+  font-size: 10px !important;
+}
+
+.ed-dp-catsel {
+  flex: 0 0 210px;
+  max-width: 210px;
+}
+
 .ed-wm-items li {
   display: flex;
   align-items: center;
