@@ -511,7 +511,7 @@
   }
 
   function renderWikiPreviewHtml(md) {
-    const src = String(md || '').replace(/\r\n/g, '\n');
+    const src = String(md || '').replace(/<!--\s*blurb:[\s\S]*?-->\s*/gi, '').replace(/\r\n/g, '\n');
     if (!src.trim()) return '<p class="ed-wp-empty">Nothing to preview yet. Write some markdown below.</p>';
     const blocks = [];
     const fenced = [];
@@ -801,6 +801,35 @@
     const ta = container.querySelector('textarea');
     if (!ta) return;
 
+    // ── Blurb / About this page field (used as Data Pool card summary) ──
+    const bodyField = container.querySelector('.wiki-body-field');
+    if (bodyField && !container.querySelector('.ed-wiki-blurb-wrap')) {
+      const blurbWrap = document.createElement('label');
+      blurbWrap.className = 'ed-wiki-blurb-wrap';
+      blurbWrap.innerHTML = `
+        <span>About this page (Data Pool blurb)</span>
+        <input type="text" class="ed-wiki-blurb" maxlength="220" placeholder="Short summary shown on the Data Pool index card...">
+        <small class="muted">Optional. Overrides auto-excerpt on /wiki and keeps infoboxes out of card summaries.</small>
+      `;
+      bodyField.insertAdjacentElement('beforebegin', blurbWrap);
+      const blurbInp = blurbWrap.querySelector('.ed-wiki-blurb');
+      const BLURB_RE = /\n?<!--\s*blurb:\s*([\s\S]*?)\s*-->\s*$/i;
+      const syncBlurbFromTa = () => {
+        const m = BLURB_RE.exec(String(ta.value || ''));
+        if (m && blurbInp && document.activeElement !== blurbInp) {
+          blurbInp.value = m[1].replace(/\s+/g, ' ').trim();
+        }
+      };
+      blurbInp?.addEventListener('input', () => {
+        const val = blurbInp.value.replace(/-->/g, '').replace(/\s+/g, ' ').trim();
+        const stripped = String(ta.value || '').replace(BLURB_RE, '').trimEnd();
+        ta.value = val ? `${stripped}\n\n<!-- blurb: ${val} -->` : stripped;
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      syncBlurbFromTa();
+      setTimeout(syncBlurbFromTa, 120);
+    }
+
     const tools = document.createElement('section');
     tools.className = 'ed-wiki-tools';
     tools.innerHTML = `
@@ -824,8 +853,8 @@
       </div>
     `;
 
-    const bodyField = container.querySelector('.wiki-body-field');
-    if (bodyField) bodyField.insertAdjacentElement('afterend', tools);
+    const bodyFieldEl = container.querySelector('.wiki-body-field');
+    if (bodyFieldEl) bodyFieldEl.insertAdjacentElement('afterend', tools);
     else container.appendChild(tools);
 
     const fileInp = tools.querySelector('.ed-wm-file');

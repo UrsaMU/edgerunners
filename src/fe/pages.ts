@@ -108,7 +108,7 @@ function renderInfoboxHtml(blockLines: string[]): string {
 }
 
 function mdToHtml(md: string): string {
-  const lines = md.replace(/\r\n/g, "\n").split("\n");
+  const lines = md.replace(/<!--\s*blurb:[\s\S]*?-->\s*/gi, "").replace(/\r\n/g, "\n").split("\n");
   const out: string[] = [];
   let inList = false;
   let inTable = false;
@@ -375,10 +375,24 @@ function parseFrontmatter(raw: string): {
   return { meta, body };
 }
 
-function makeExcerpt(body: string): string {
+function makeExcerpt(body: string, meta?: Record<string, string>): string {
+  const fmBlurb = meta?.blurb || meta?.summary || meta?.description || "";
+  if (fmBlurb.trim()) {
+    const b = fmBlurb.trim();
+    return b.length <= 155 ? b : `${b.slice(0, 152).trimEnd()}...`;
+  }
+  const commentBlurb = /<!--\s*blurb:\s*([\s\S]*?)\s*-->/i.exec(body);
+  if (commentBlurb && commentBlurb[1].trim()) {
+    const b = commentBlurb[1].replace(/\s+/g, " ").trim();
+    return b.length <= 155 ? b : `${b.slice(0, 152).trimEnd()}...`;
+  }
   const clean = body
+    .replace(/```infobox[\s\S]*?```/gi, "")
+    .replace(/:::infobox[\s\S]*?:::/gi, "")
+    .replace(/<!--\s*blurb:[\s\S]*?-->/gi, "")
     .replace(/^#+\s+.*$/gm, "")
     .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
+    .replace(/!\([^)]+\)\[[^\]]*\]/g, "")
     .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2")
     .replace(/\[\[([^\]]+)\]\]/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
@@ -428,7 +442,7 @@ export async function loadWikiEntries(
             tags,
             image,
             body,
-            excerpt: makeExcerpt(body),
+            excerpt: makeExcerpt(body, meta),
             section,
           });
         }
