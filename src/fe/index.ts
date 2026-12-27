@@ -66,7 +66,7 @@ async function pageHandler(
   if (path === "/play") return renderPlayPage(user);
   if (path === "/deck") return renderDeckPage(user);
   if (path === "/messages") return renderMessagesPage(user);
-  if (path === "/jobs") return renderJobsPage(user);
+  if (path === "/jobs" || path === "/requests") return renderJobsPage(user);
 
   return new Response("Not Found", { status: 404 });
 }
@@ -150,6 +150,7 @@ export const edgerunnersFePlugin: IPlugin = {
       "/deck",
       "/messages",
       "/jobs",
+      "/requests",
     ];
     for (const r of routes) {
       registerPluginRoute(r, pageHandler);

@@ -94,10 +94,10 @@ export function renderShell(opts: ShellOpts): string {
         ? `<a class="ui" role="menuitem" href="/deck"><b>03</b>Cyberdeck</a>`
         : ""
     }
+          <a class="ui" role="menuitem" href="/jobs"><b>04</b>Requests</a>
           ${
       u.isStaff
-        ? `<a class="ui" role="menuitem" href="/jobs"><b>04</b>Dispatch <span class="ustaff">STAFF</span></a>
-           <a class="ui" role="menuitem" href="/admin/"><b>05</b>Admin <span class="ustaff">STAFF</span></a>`
+        ? `<a class="ui" role="menuitem" href="/admin/"><b>05</b>Admin <span class="ustaff">STAFF</span></a>`
         : ""
     }
         </div>
@@ -115,10 +115,10 @@ export function renderShell(opts: ShellOpts): string {
         <li><a href="${sheetHref}">My +sheet</a></li>
         ${!u.approved ? `<li><a href="/chargen">Chargen</a></li>` : ""}
         ${u.approved && u.hasDeck ? `<li><a href="/deck">Cyberdeck</a></li>` : ""}
+        <li><a href="/jobs">Requests</a></li>
         ${
       u.isStaff
-        ? `<li><a href="/jobs">Dispatch (STAFF)</a></li>
-           <li><a href="/admin/">Admin (STAFF)</a></li>`
+        ? `<li><a href="/admin/">Admin (STAFF)</a></li>`
         : ""
     }
       </ul>
@@ -179,7 +179,7 @@ export function renderShell(opts: ShellOpts): string {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles/edgerunners.css">
-  <link rel="stylesheet" href="/styles/edgerunners-play.css?v=10">
+  <link rel="stylesheet" href="/styles/edgerunners-play.css?v=12">
   ${opts.extraHead || ""}
 </head>
 <body class="${esc(opts.bodyClass || "")}">
@@ -237,7 +237,7 @@ export function renderShell(opts: ShellOpts): string {
   <script src="/vendor/gsap/ScrambleTextPlugin.min.js"></script>
   <script type="module" src="/js/edgerunners-gl.js?v=2"></script>
   <script src="/js/edgerunners-ui.js" defer></script>
-  <script src="/js/edgerunners-app.js?v=33" defer></script>
+  <script src="/js/edgerunners-app.js?v=36" defer></script>
   ${opts.extraScripts || ""}
 </body>
 </html>`;

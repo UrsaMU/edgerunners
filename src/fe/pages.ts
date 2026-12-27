@@ -1129,31 +1129,31 @@ export function renderMessagesPage(user: FeUser | null): Response {
 }
 
 export function renderJobsPage(user: FeUser | null): Response {
-  if (!user || !user.isStaff) {
+  if (!user) {
     return htmlRes(
       renderShell({
-        title: "Dispatch",
+        title: "Requests",
         mode: "app",
         path: "/jobs",
         user,
-        bodyHtml: `<div class="jb-gate"><div class="jb-gin"><p class="jb-gtag">CLEARANCE // REQUIRED</p><h2>Staff Dispatch</h2><p>Staff clearance is required to view and process dispatch jobs.</p><a class="jb-btn yl" href="/">Home</a></div></div>`,
+        bodyHtml: `<div class="jb-gate"><div class="jb-gin"><p class="jb-gtag">LINK // OFFLINE</p><h2>Player Requests</h2><p>Jack in to submit and track your +requests.</p><a class="jb-btn yl" href="/login?next=/jobs">Jack In</a></div></div>`,
       }),
-      403,
+      401,
     );
   }
-  const bodyHtml = `<section id="jobsview" class="wrap" style="padding:20px 24px 60px" data-handle="${esc(user.name)}">
+  const bodyHtml = `<section id="jobsview" class="wrap jb-wrap" data-handle="${esc(user.name)}" data-user-id="${esc(user.id)}">
     <div class="jb-head">
       <div>
-        <p class="jb-tag"><span>// STAFF DISPATCH</span><b id="jb-count">LIVE</b></p>
-        <h1 class="jb-title">Jobs</h1>
+        <p class="jb-tag"><span>// +REQUESTS</span><b id="jb-count">LIVE</b></p>
+        <h1 class="jb-title">Requests</h1>
       </div>
       <div class="dk-tools"><a class="mg-toplay" href="/play"><span aria-hidden="true">&lsaquo;</span> Back to Play</a></div>
     </div>
-    <div id="jb-app"><p class="ed-sheet-empty">Loading jobs from /api/v1/jobs...</p></div>
+    <div id="jb-app"><p class="ed-sheet-empty">Loading your requests...</p></div>
   </section>`;
   return htmlRes(
     renderShell({
-      title: "Dispatch",
+      title: "Requests",
       mode: "app",
       path: "/jobs",
       user,

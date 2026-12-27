@@ -824,6 +824,21 @@ article#main-db.dash-browser {
   box-shadow: 0 0 16px rgba(0, 240, 255, 0.5) !important;
 }
 
+#main-jobs .editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+#main-jobs .jobs-approve-box {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  background: rgba(5, 10, 22, 0.92);
+  border: 1px solid rgba(252, 238, 10, 0.45);
+  border-left: 3px solid #fcee0a;
+}
+
 .ed-job-panel[hidden] {
   display: none !important;
 }

@@ -65,7 +65,8 @@ export function isApprovedCpr(obj: any): boolean {
   const cpr = obj?.data?.cpr;
   if (!cpr) return false;
   if (cpr.approved === true || cpr.approved === 1) return true;
-  if (cpr.status === "approved") return true;
+  if (cpr.chargenComplete === true) return true;
+  if (cpr.status === "approved" || cpr.chargenStatus === "approved") return true;
   if (obj?.data?.approved === true) return true;
   return false;
 }

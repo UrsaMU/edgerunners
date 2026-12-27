@@ -791,8 +791,10 @@
     const plGrow = () => {
       if (!inp) return;
       const atBot = isAtBottom();
-      inp.style.height = '48px';
-      inp.style.height = Math.min(96, Math.max(48, inp.scrollHeight)) + 'px';
+      const minH = window.innerWidth <= 1180 ? 64 : 48;
+      const maxH = window.innerWidth <= 1180 ? 160 : 96;
+      inp.style.height = minH + 'px';
+      inp.style.height = Math.min(maxH, Math.max(minH, inp.scrollHeight)) + 'px';
       if (atBot && feed) feed.scrollTop = feed.scrollHeight;
     };
 
@@ -956,18 +958,133 @@
       }
       const dBtn = e.target.closest('.pl-dbtn');
       if (dBtn) {
-        const el = dBtn.dataset.drawer === 'l' ? $('#pl-dl') : $('#pl-dr');
-        if (el) el.classList.toggle('open');
+        const s = dBtn.dataset.drawer;
+        if (DR.open === s) plDrClose();
+        else plDrOpen(s);
         return;
       }
-      if (e.target.closest('.pl-dx')) {
-        $('#pl-dl')?.classList.remove('open');
-        $('#pl-dr')?.classList.remove('open');
+      if (e.target.closest('.pl-dx') || e.target.id === 'pl-scrim') {
+        plDrClose();
         return;
+      }
+      if (DR.open && e.target.closest('#pl-dl [data-ch], #pl-dl a, #pl-dr [data-who], #pl-dr [data-cmd], #pl-dr [data-pl-cmd]')) {
+        plDrClose(false);
       }
       const b = e.target.closest('[data-pl-cmd]');
       if (b) sendCmd(b.dataset.plCmd);
     });
+
+    // ---- Phone & tablet drawers (1:1 parity with erm) ----
+    const PL_MQ = matchMedia('(max-width:900px)');
+    const PL_MQR = matchMedia('(max-width:1180px)');
+    const plDrOn = (s) => (s === 'r' ? PL_MQR : PL_MQ).matches;
+    const DR = { open: null, ret: null, zt: 0 };
+    const plDr = (s) => $(s === 'l' ? '#pl-dl' : '#pl-dr');
+    let SW = null;
+    function plDrSync() {
+      const o = DR.open && plDrOn(DR.open) ? DR.open : null;
+      ['l', 'r'].forEach((s) => {
+        const el = plDr(s);
+        if (!el) return;
+        el.classList.toggle('open', o === s);
+        el.inert = plDrOn(s) && o !== s;
+        const b = $(`[data-drawer="${s}"]`);
+        if (b) b.setAttribute('aria-expanded', String(o === s));
+      });
+      const sc = $('#pl-scrim');
+      if (sc) sc.classList.toggle('on', !!o);
+      if (o && !plDrOn('l') && plDr('l')) plDr('l').inert = true;
+      const ctr = $('.pl-center');
+      if (ctr) ctr.inert = !!o;
+      const hd = $('header');
+      if (hd) hd.inert = !!o;
+      const de = document.documentElement;
+      de.classList.toggle('pl-lock', !!o);
+      clearTimeout(DR.zt);
+      if (o) de.classList.add('pl-dz');
+      else DR.zt = setTimeout(() => { if (!DR.open && !SW) de.classList.remove('pl-dz'); }, 340);
+    }
+    function plDrOpen(s) {
+      if (!plDrOn(s)) return;
+      if (!DR.open) DR.ret = document.activeElement;
+      DR.open = s;
+      plDrSync();
+      const x = plDr(s)?.querySelector('.pl-dx');
+      if (x) x.focus({ preventScroll: true });
+    }
+    function plDrClose(back = true) {
+      if (!DR.open) return;
+      const s = DR.open;
+      DR.open = null;
+      plDrSync();
+      if (back) {
+        const b = $(`[data-drawer="${s}"]`);
+        if (b) b.focus({ preventScroll: true });
+      }
+    }
+    [PL_MQ, PL_MQR].forEach((q) => q.addEventListener('change', () => { DR.open = null; plDrSync(); }));
+    addEventListener('keydown', (e) => {
+      if (!DR.open) return;
+      if (e.key === 'Escape') { e.preventDefault(); plDrClose(); return; }
+      if (e.key === 'Tab') {
+        const el = plDr(DR.open);
+        if (!el) return;
+        const f = [...el.querySelectorAll('button, a[href], input, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent);
+        if (!f.length) return;
+        const a = f[0], z = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+        else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+      }
+    });
+    pv.addEventListener('touchstart', (e) => {
+      if (!PL_MQR.matches || e.touches.length !== 1) return;
+      const t = e.touches[0], x = t.clientX;
+      let s = null, mode = 'open';
+      if (DR.open) {
+        if (plDr(DR.open)?.contains(e.target) || e.target.id === 'pl-scrim') { s = DR.open; mode = 'close'; }
+      } else if (x < 28) s = 'l';
+      else if (x > innerWidth - 28) s = 'r';
+      if (!s || !plDrOn(s)) return;
+      SW = { s, mode, x0: x, y0: t.clientY, t0: performance.now(), dir: 0, dx: 0, p: mode === 'open' ? 0 : 1, w: Math.min(innerWidth * 0.88, 360) };
+    }, { passive: true });
+    pv.addEventListener('touchmove', (e) => {
+      if (!SW) return;
+      const t = e.touches[0], dx = t.clientX - SW.x0, dy = t.clientY - SW.y0;
+      if (!SW.dir) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx)) { SW = null; return; }
+        SW.dir = 1;
+        plDr(SW.s)?.classList.add('drag');
+        clearTimeout(DR.zt);
+        document.documentElement.classList.add('pl-dz');
+        SW.t0 = performance.now();
+        SW.x0 = t.clientX;
+      }
+      e.preventDefault();
+      const d = t.clientX - SW.x0, toward = SW.s === 'l' ? d : -d;
+      const p = Math.max(0, Math.min(1, (SW.mode === 'open' ? 0 : 1) + toward / SW.w));
+      SW.p = p; SW.dx = toward;
+      const el = plDr(SW.s);
+      if (el) el.style.transform = `translateX(${(SW.s === 'l' ? -1 : 1) * (1 - p) * 100}%)`;
+      const sc = $('#pl-scrim');
+      if (sc) { sc.style.opacity = String(p); sc.style.pointerEvents = 'none'; }
+    }, { passive: false });
+    function plSwEnd() {
+      if (!SW) return;
+      const w = SW; SW = null;
+      if (!w.dir) return;
+      const el = plDr(w.s), sc = $('#pl-scrim');
+      if (el) { el.classList.remove('drag'); el.style.transform = ''; }
+      if (sc) { sc.style.opacity = ''; sc.style.pointerEvents = ''; }
+      const v = w.dx / Math.max(1, performance.now() - w.t0);
+      const open = w.mode === 'open' ? (w.p > 0.35 || v > 0.45) : !(w.p < 0.65 || v < -0.45);
+      if (open) { if (DR.open === w.s) plDrSync(); else plDrOpen(w.s); }
+      else if (DR.open) plDrClose(false);
+      else plDrSync();
+    }
+    pv.addEventListener('touchend', plSwEnd);
+    pv.addEventListener('touchcancel', plSwEnd);
+    plDrSync();
 
     pv.addEventListener('change', (e) => {
       const tog = e.target.closest('input[data-ch-tog]');
@@ -1696,62 +1813,118 @@
     load();
   }
 
-  // ---- Staff Jobs (/api/v1/jobs/*) ----
+  // ---- Player Requests (/api/v1/jobs/*, +requests) ----
   async function initJobs() {
     const jv = $('#jobsview');
     if (!jv) return;
     const app = $('#jb-app');
     const cnt = $('#jb-count');
+    const myId = jv.dataset.userId || '';
     let statusFilter = 'open';
-    let jobs = [];
+    let showNew = false;
+    let selectedId = '';
+    let requests = [];
+
+    function renderDetail(j) {
+      const det = $('#jb-detail');
+      if (!det || !j) return;
+      const comments = (j.comments || []).map((c) => `<div class="jb-comment"><div class="jb-comment-author">${esc(c.authorName || c.author || 'Staff')}</div><div class="jb-comment-body">${esc(c.text || c.body || '')}</div></div>`).join('');
+      det.innerHTML = `<div class="ed-hud-panel jb-panel">
+        <h2 class="char-sec-title">#${esc(j.number ?? j.id)} — ${esc(j.title || '')}</h2>
+        <p class="jb-desc">${esc(j.description || '')}</p>
+        <div class="jb-comments">${comments || '<p class="ed-sheet-empty">No comments yet.</p>'}</div>
+        <form id="jb-comment-form" class="jb-comment-form" data-jb-id="${esc(j.number ?? j.id)}">
+          <input name="text" class="jb-field jb-comment-in" placeholder="Add a reply..." required>
+          <button type="submit" class="jb-btn yl">Reply</button>
+        </form>
+      </div>`;
+    }
+
+    function renderList() {
+      if (!app) return;
+      const isClosed = (s) => s === 'closed' || s === 'resolved';
+      const filtered = requests.filter((j) => {
+        const st = String(j.status || 'new').toLowerCase();
+        if (statusFilter === 'open') return !isClosed(st);
+        if (statusFilter === 'closed') return isClosed(st);
+        return true;
+      });
+      if (cnt) cnt.textContent = `${filtered.length} ${statusFilter.toUpperCase()}`;
+      const filters = ['open', 'closed', 'all'].map((k) => `<button type="button" class="jb-btn${statusFilter === k ? ' yl' : ''}" data-jb-status="${k}">${k.toUpperCase()}</button>`).join('');
+      const newForm = showNew
+        ? `<div class="ed-hud-panel jb-panel" style="margin-bottom:14px">
+            <h2 class="char-sec-title">SUBMIT +REQUEST</h2>
+            <form id="jb-new-form" class="jb-form">
+              <input name="title" class="jb-field" placeholder="Request title..." required>
+              <select name="category" class="jb-field">
+                <option value="request">GENERAL REQUEST</option>
+                <option value="chargen">CHARGEN / SHEET</option>
+                <option value="scene">SCENE / PLOT</option>
+                <option value="bug">BUG REPORT</option>
+                <option value="other">OTHER</option>
+              </select>
+              <textarea name="description" class="jb-field" rows="4" placeholder="Describe what you need..." required></textarea>
+              <div class="jb-filters">
+                <button type="submit" class="jb-btn yl">Submit Request</button>
+                <button type="button" class="jb-btn pk" id="jb-new-cancel">Cancel</button>
+              </div>
+            </form>
+          </div>`
+        : '';
+      const rows = filtered.map((j) => `<li><div class="ed-chip-row jb-row-click" data-jb-open="${esc(j.number ?? j.id)}"><span class="ed-chip-name">#${esc(j.number ?? j.id)} ${esc(j.title || '')}</span><span class="ed-chip-meta">${esc(String(j.category || j.bucket || 'request').toUpperCase())} <b>${esc(String(j.status || 'NEW').toUpperCase())}</b></span></div></li>`).join('');
+      app.innerHTML = `<div class="jb-toolbar"><div class="jb-filters">${filters}</div><button type="button" class="jb-btn yl" id="jb-new-toggle">+ New Request</button></div>${newForm}<div class="ed-hud-panel jb-panel">${rows ? `<ul class="ed-chip-list">${rows}</ul>` : '<p class="ed-sheet-empty">No requests found.</p>'}</div><div id="jb-detail" class="jb-detail"></div>`;
+    }
 
     async function load() {
-      const q = statusFilter === 'all' ? '' : '?status=' + encodeURIComponent(statusFilter);
+      const q = myId ? '?submittedBy=' + encodeURIComponent(myId) : '';
       const r = await api('/api/v1/jobs' + q);
-      jobs = Array.isArray(r.data) ? r.data : [];
-      if (cnt) cnt.textContent = `${jobs.length} ${statusFilter.toUpperCase()}`;
-      if (!app) return;
-      const filters = ['open', 'closed', 'all'].map((k) => `<button type="button" class="jb-btn${statusFilter === k ? ' yl' : ''}" data-jb-status="${k}">${k.toUpperCase()}</button>`).join('');
-      const rows = jobs.map((j) => `<li style="list-style:none"><div class="ed-chip-row" data-jb-open="${esc(j.number ?? j.id)}" style="cursor:pointer"><span class="ed-chip-name">#${esc(j.number ?? j.id)} ${esc(j.title || '')}</span><span class="ed-chip-meta">${esc(String(j.category || j.bucket || '').toUpperCase())} <b>${esc(String(j.status || 'OPEN').toUpperCase())}</b></span></div></li>`).join('');
-      app.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:14px">${filters}</div><div class="ed-hud-panel" style="padding:14px">${rows ? `<ul class="ed-chip-list">${rows}</ul>` : '<p class="ed-sheet-empty">No jobs found.</p>'}</div><div id="jb-detail" style="margin-top:16px"></div>`;
+      requests = Array.isArray(r.data) ? r.data : [];
+      renderList();
+      if (selectedId) {
+        const cur = await api('/api/v1/jobs/' + encodeURIComponent(selectedId));
+        if (cur.ok && cur.data) renderDetail(cur.data);
+      }
     }
 
     jv.addEventListener('click', async (e) => {
       const sf = e.target.closest('[data-jb-status]');
-      if (sf) { statusFilter = sf.dataset.jbStatus; return load(); }
+      if (sf) { statusFilter = sf.dataset.jbStatus; renderList(); return; }
+      if (e.target.closest('#jb-new-toggle')) { showNew = !showNew; renderList(); return; }
+      if (e.target.closest('#jb-new-cancel')) { showNew = false; renderList(); return; }
       const op = e.target.closest('[data-jb-open]');
       if (op) {
-        const r = await api('/api/v1/jobs/' + encodeURIComponent(op.dataset.jbOpen));
-        const j = r.data || {};
-        const det = $('#jb-detail');
-        if (!det) return;
-        const comments = (j.comments || []).map((c) => `<div style="padding:8px 10px;border-left:2px solid var(--c);background:rgba(5,10,22,.7);margin-bottom:6px"><div style="font:600 11px var(--mono);color:var(--y)">${esc(c.authorName || c.author || 'Staff')}</div><div style="font:13px var(--mono);color:var(--ink);white-space:pre-wrap">${esc(c.text || c.body || '')}</div></div>`).join('');
-        det.innerHTML = `<div class="ed-hud-panel" style="padding:18px">
-          <h2 class="char-sec-title">#${esc(j.number ?? j.id)} — ${esc(j.title || '')}</h2>
-          <p style="white-space:pre-wrap;font:13px/1.6 var(--mono)">${esc(j.description || '')}</p>
-          <div style="margin:14px 0">${comments || '<p class="ed-sheet-empty">No comments yet.</p>'}</div>
-          <form id="jb-comment-form" data-jb-id="${esc(j.number ?? j.id)}" style="display:flex;gap:8px;flex-wrap:wrap">
-            <input name="text" placeholder="Add comment..." required style="flex:1;min-width:220px;padding:8px 10px;background:#05040a;border:1px solid rgba(0,240,255,.4);color:#fff;font:13px var(--mono)">
-            <button type="submit" class="jb-btn yl">Comment</button>
-            <button type="button" class="jb-btn pk" data-jb-close="${esc(j.number ?? j.id)}">Close Job</button>
-          </form>
-        </div>`;
-        return;
-      }
-      const cl = e.target.closest('[data-jb-close]');
-      if (cl) {
-        const r = await api('/api/v1/jobs/' + encodeURIComponent(cl.dataset.jbClose), { method: 'PATCH', body: JSON.stringify({ status: 'closed' }) });
-        toast(r.ok ? 'Job closed.' : (r.data.error || 'Failed'));
-        return load();
+        selectedId = op.dataset.jbOpen;
+        const r = await api('/api/v1/jobs/' + encodeURIComponent(selectedId));
+        if (r.ok && r.data) renderDetail(r.data);
       }
     });
     jv.addEventListener('submit', async (e) => {
+      const nf = e.target.closest('#jb-new-form');
+      if (nf) {
+        e.preventDefault();
+        const fd = new FormData(nf);
+        const r = await api('/api/v1/jobs', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: String(fd.get('title') || '').trim(),
+            category: String(fd.get('category') || 'request'),
+            description: String(fd.get('description') || '').trim(),
+          }),
+        });
+        toast(r.ok ? 'Request submitted.' : (r.data.error || 'Failed to submit request.'));
+        if (r.ok) {
+          showNew = false;
+          selectedId = String(r.data?.number ?? r.data?.id ?? '');
+          await load();
+        }
+        return;
+      }
       const f = e.target.closest('#jb-comment-form');
       if (!f) return;
       e.preventDefault();
       const text = String(new FormData(f).get('text') || '').trim();
-      const r = await api('/api/v1/jobs/' + encodeURIComponent(f.dataset.jbId) + '/comments', { method: 'POST', body: JSON.stringify({ text }) });
-      toast(r.ok ? 'Comment added.' : (r.data.error || 'Failed'));
+      const r = await api('/api/v1/jobs/' + encodeURIComponent(f.dataset.jbId) + '/comment', { method: 'POST', body: JSON.stringify({ text }) });
+      toast(r.ok ? 'Reply added.' : (r.data.error || 'Failed'));
       if (r.ok) { f.reset(); load(); }
     });
     load();
