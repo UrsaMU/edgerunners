@@ -1476,6 +1476,12 @@ table.diff th {
     0 12px 32px rgba(0, 0, 0, 0.7) !important;
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
 }
+#mw-content-text .tframe.ib > .infobox {
+  padding-bottom: 0 !important;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 240, 255, 0.025) 0 1px, transparent 1px 3px),
+    linear-gradient(175deg, rgba(0, 240, 255, 0.07), #060912 35%) !important;
+}
 #mw-content-text .infobox caption {
   position: relative;
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);

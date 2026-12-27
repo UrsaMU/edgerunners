@@ -4,7 +4,15 @@
   "prioritySlugs": [
     "home"
   ],
-  "hiddenSlugs": [],
+  "hiddenSlugs": [
+    ".history/locations/kabuki-market/2026-12-27T16-54-13.918Z",
+    ".history/locations/kabuki-market/2026-12-27T16-54-30.198Z",
+    ".history/locations/kabuki-market/2026-12-27T16-54-46.232Z",
+    ".history/locations/kabuki-market/2026-12-27T16-56-15.533Z",
+    ".history/lore/fake/2026-12-27T16-59-01.153Z",
+    ".history/lore/fake/2026-12-27T16-59-26.601Z",
+    "home"
+  ],
   "hiddenSections": [
     "commands",
     "help"
