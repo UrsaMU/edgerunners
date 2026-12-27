@@ -38,13 +38,38 @@ export function extractToken(req: Request): string {
 // deno-lint-ignore no-explicit-any
 export function isStaffObj(obj: any): boolean {
   if (!obj) return false;
-  const flags = String(obj.flags || "").toLowerCase();
-  return (
-    flags.includes("wizard") ||
-    flags.includes("admin") ||
-    flags.includes("superuser") ||
-    flags.includes("royalty")
+  const tokens = new Set(
+    String(obj.flags || "").toLowerCase().split(/\s+/).filter(Boolean),
   );
+  return (
+    tokens.has("wizard") ||
+    tokens.has("admin") ||
+    tokens.has("superuser") ||
+    tokens.has("royalty")
+  );
+}
+
+export function safeNextUrl(
+  raw: string | null | undefined,
+  fallback = "/play",
+): string {
+  const s = String(raw || "").trim();
+  if (!s || !s.startsWith("/") || s.startsWith("//") || s.includes("\\")) {
+    return fallback;
+  }
+  return s;
+}
+
+export function isSafeAvatarUrl(raw: string): boolean {
+  const s = raw.trim();
+  if (!s) return true;
+  if (s.startsWith("/assets/avatars/")) return !s.includes("..");
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" || u.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 // deno-lint-ignore no-explicit-any

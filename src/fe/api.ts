@@ -1,6 +1,7 @@
 import { join } from "@std/path";
 import { dbojs } from "@ursamu/mush";
-import { hasDeckInCpr, isApprovedCpr, resolveFeUser } from "./auth.ts";
+import { jobHooks, jobs } from "@ursamu/jobs";
+import { hasDeckInCpr, isApprovedCpr, isSafeAvatarUrl, resolveFeUser } from "./auth.ts";
 import {
   loadDataPoolSettings,
   loadWikiEntries,
@@ -45,7 +46,10 @@ async function cprFetch(
 }
 
 function json(data: unknown, status = 200): Response {
-  return Response.json(data, { status });
+  return Response.json(data, {
+    status,
+    headers: { "X-Content-Type-Options": "nosniff" },
+  });
 }
 
 // deno-lint-ignore no-explicit-any
@@ -403,8 +407,31 @@ export async function edgerunnersApiHandler(
     }
     const cpr = feUser.raw.data?.cpr || {};
     const stats = cpr.stats || {};
-    const baseEmp = Number(stats.EMP ?? stats.emp ?? 6);
-    const hum = Number(cpr.hum ?? cpr.humanity ?? baseEmp * 10);
+    const baseEmp = Number(stats.empBase ?? stats.EMP ?? stats.emp ?? 6);
+    const hl = cpr.humanityLoss != null ? Number(cpr.humanityLoss) : (cpr.hl != null ? Number(cpr.hl) : null);
+    const humMax = Number(cpr.humanity?.max ?? Math.max(10, baseEmp * 10));
+    const hum = hl != null
+      ? Math.max(0, humMax - hl)
+      : Number(cpr.humanity?.current ?? cpr.hum ?? humMax);
+    const curEmp = Number.isFinite(Number(stats.emp)) && hl == null
+      ? Number(stats.emp)
+      : Math.floor(Math.max(0, hum) / 10);
+    const hpObj = (cpr.hp && typeof cpr.hp === "object") ? cpr.hp : null;
+    const maxHp = Math.max(1, Number(hpObj?.max ?? cpr.maxHp ?? cpr.max_hp ?? 40));
+    const curHp = Math.max(0, Number(hpObj?.current ?? (typeof cpr.hp === "number" ? cpr.hp : maxHp)));
+    const roleKey = String(cpr.role || "edgerunner").toLowerCase();
+    const ROLE_ABILITY: Record<string, string> = {
+      rockerboy: "Charismatic Impact",
+      solo: "Combat Sense",
+      netrunner: "Interface",
+      tech: "Maker",
+      medtech: "Medicine",
+      media: "Credibility",
+      exec: "Teamwork",
+      lawman: "Backup",
+      fixer: "Operator",
+      nomad: "Moto",
+    };
     return json({
       ok: true,
       room: {
@@ -425,12 +452,12 @@ export async function edgerunnersApiHandler(
       char: {
         handle: feUser.name,
         role: String(cpr.role || "Edgerunner"),
-        ability: String(cpr.roleAbility || cpr.role_ability || "Interface"),
+        ability: String(cpr.roleAbility || cpr.role_ability || ROLE_ABILITY[roleKey] || "Interface"),
         rank: Number(cpr.roleRank ?? cpr.role_rank ?? 0),
-        hp: Number(cpr.hp ?? 40),
-        max_hp: Math.max(1, Number(cpr.maxHp ?? cpr.max_hp ?? 40)),
-        eb: Number(cpr.eb ?? cpr.eddies ?? 0),
-        emp: Math.floor(Math.max(0, hum) / 10),
+        hp: curHp,
+        max_hp: maxHp,
+        eb: Number(cpr.eurodollars ?? cpr.eb ?? cpr.eddies ?? 0),
+        emp: curEmp,
         max_emp: baseEmp,
         avatar: feUser.avatar,
       },
@@ -439,6 +466,24 @@ export async function edgerunnersApiHandler(
 
   if (!feUser) {
     return json({ ok: false, msg: "Authentication required." }, 401);
+  }
+
+  // DELETE /api/edgerunners/jobs/:id — staff-only job deletion
+  if (method === "DELETE" && path.startsWith("/api/edgerunners/jobs/")) {
+    if (!feUser.isStaff) {
+      return json({ ok: false, error: "Staff privileges required." }, 403);
+    }
+    const idParam = decodeURIComponent(
+      path.slice("/api/edgerunners/jobs/".length),
+    ).trim();
+    if (!idParam) return json({ ok: false, error: "Job ID required." }, 400);
+    const num = /^\d+$/.test(idParam) ? Number(idParam) : NaN;
+    const job = (!Number.isNaN(num) ? await jobs.queryOne({ number: num }) : null) ||
+      await jobs.queryOne({ id: idParam });
+    if (!job) return json({ ok: false, error: "Job not found." }, 404);
+    await jobs.delete({ id: job.id });
+    await jobHooks.emit("job:deleted", job);
+    return json({ ok: true, deleted: true });
   }
 
   // POST /api/edgerunners/avatar/upload — multipart image upload (overwrites old image)
@@ -480,6 +525,50 @@ export async function edgerunnersApiHandler(
     const avatar = `/assets/avatars/${filename}?v=${Date.now()}`;
     await dbojs.modify({ id: target.id }, "$set", { "data.avatar": avatar });
     return json({ ok: true, avatar });
+  }
+
+  // POST /api/edgerunners/wiki-image/upload — single feature image per wiki page (overwrites old image)
+  if (method === "POST" && path === "/api/edgerunners/wiki-image/upload") {
+    if (!feUser.isStaff) {
+      return json({ ok: false, msg: "Staff privileges required." }, 403);
+    }
+    let fd: FormData;
+    try {
+      fd = await req.formData();
+    } catch {
+      return json({ ok: false, msg: "Invalid multipart form data." }, 400);
+    }
+    const rawSlug = String(fd.get("path") || "").trim().replace(/^\/+|\/+$/g, "");
+    const safeSlug = rawSlug.replace(/[^a-zA-Z0-9_-]+/g, "--").replace(/^-+|-+$/g, "");
+    if (!safeSlug) {
+      return json({ ok: false, msg: "Wiki page path is required." }, 400);
+    }
+    const file = fd.get("file");
+    if (!(file instanceof File) || file.size === 0) {
+      return json({ ok: false, msg: "Image file required." }, 400);
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return json({ ok: false, msg: "Image must be 5 MB or smaller." }, 400);
+    }
+    const ext = AVATAR_MIME_EXT[file.type.toLowerCase()];
+    if (!ext) {
+      return json(
+        { ok: false, msg: "Only PNG, JPG, WEBP, or GIF images are allowed." },
+        400,
+      );
+    }
+    const dir = join(Deno.cwd(), "public", "assets", "wiki");
+    await Deno.mkdir(dir, { recursive: true });
+    for await (const entry of Deno.readDir(dir)) {
+      if (entry.isFile && entry.name.startsWith(`${safeSlug}.`)) {
+        await Deno.remove(join(dir, entry.name)).catch(() => {});
+      }
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const filename = `${safeSlug}.${ext}`;
+    await Deno.writeFile(join(dir, filename), bytes);
+    const url = `/assets/wiki/${filename}?v=${Date.now()}`;
+    return json({ ok: true, url });
   }
 
   // deno-lint-ignore no-explicit-any
@@ -571,6 +660,9 @@ export async function edgerunnersApiHandler(
       : (feUser.isStaff ? await findPlayerByHandle(handle) : null);
     if (!target) return json({ ok: false, msg: "Permission denied." }, 403);
     const avatar = String(body.avatar || "").trim();
+    if (!isSafeAvatarUrl(avatar)) {
+      return json({ ok: false, msg: "Invalid avatar URL scheme." }, 400);
+    }
     await removeExistingAvatarFiles(target.id);
     await dbojs.modify({ id: target.id }, "$set", { "data.avatar": avatar });
     return json({ ok: true, avatar });

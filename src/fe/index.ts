@@ -2,7 +2,7 @@ import { join } from "@std/path";
 import type { IPlugin } from "@ursamu/mush";
 import { registerPluginRoute } from "@ursamu/mush";
 import { edgerunnersApiHandler } from "./api.ts";
-import { resolveFeUser } from "./auth.ts";
+import { resolveFeUser, safeNextUrl } from "./auth.ts";
 import {
   renderAuthPage,
   renderCharacterSheetPage,
@@ -16,6 +16,7 @@ import {
   renderWikiPage,
 } from "./pages.ts";
 import { servePublicAsset } from "./static.ts";
+import { registerRollCommands } from "./rolls.ts";
 
 async function pageHandler(
   req: Request,
@@ -41,14 +42,14 @@ async function pageHandler(
     return renderAuthPage(
       "login",
       user,
-      url.searchParams.get("next") || "/play",
+      safeNextUrl(url.searchParams.get("next"), "/play"),
     );
   }
   if (path === "/register") {
     return renderAuthPage(
       "register",
       user,
-      url.searchParams.get("next") || "/chargen",
+      safeNextUrl(url.searchParams.get("next"), "/chargen"),
     );
   }
   if (path === "/wiki" || path.startsWith("/wiki/")) {
@@ -110,8 +111,8 @@ async function themedAdminHandler(
     const html = await res.text();
     const inject =
       '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">' +
-      '<link rel="stylesheet" href="/styles/edgerunners-admin.css">' +
-      '<script src="/js/edgerunners-admin.js" defer></script>';
+      '<link rel="stylesheet" href="/styles/edgerunners-admin.css?v=4">' +
+      '<script src="/js/edgerunners-admin.js?v=4" defer></script>';
     const patched = html.includes("</head>")
       ? html.replace("</head>", `${inject}\n</head>`)
       : `${inject}\n${html}`;
@@ -155,6 +156,7 @@ export const edgerunnersFePlugin: IPlugin = {
     for (const r of routes) {
       registerPluginRoute(r, pageHandler);
     }
+    registerRollCommands();
     return true;
   },
   remove: () => {},

@@ -424,9 +424,394 @@
     });
   }
 
+  async function discardJobByNumber(jobNum, btn, onDone) {
+    if (!jobNum) return;
+    if (!window.confirm(`Delete job #${jobNum}? This permanently deletes it.`)) return;
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Deleting...';
+    try {
+      const headers = {};
+      const token = getAdminToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(`/api/edgerunners/jobs/${encodeURIComponent(jobNum)}`, {
+        method: 'DELETE',
+        headers,
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      onDone();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to discard job.');
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+
+  function mountDiscardJobUI() {
+    const mainJobs = document.getElementById('main-jobs');
+    if (!mainJobs) return;
+
+    // 1. Job detail view: .editor-actions + .editor-path-line code (#123)
+    const detailActions = mainJobs.querySelector('.editor-header .editor-actions');
+    const codeEl = mainJobs.querySelector('.editor-path-line code');
+    if (detailActions && codeEl && !detailActions.dataset.edDiscardInit) {
+      const numMatch = /^#?(\d+)$/.exec((codeEl.textContent || '').trim());
+      if (numMatch) {
+        detailActions.dataset.edDiscardInit = '1';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'danger ed-discard-job-btn';
+        btn.textContent = 'Delete';
+        btn.addEventListener('click', () => {
+          discardJobByNumber(numMatch[1], btn, () => {
+            const back = mainJobs.querySelector('.back-link');
+            if (back) back.click();
+            setTimeout(() => {
+              const refreshBtn = document.querySelector('#main-jobs .dash-header-actions button:not(.ed-new-job-btn)');
+              if (refreshBtn) refreshBtn.click();
+            }, 80);
+          });
+        });
+        detailActions.appendChild(btn);
+      }
+    }
+
+    // 2. Job list view: rows in #main-jobs table.dash-table
+    const rows = mainJobs.querySelectorAll('table.dash-table tbody tr');
+    rows.forEach((tr) => {
+      const cell = tr.querySelector('td.row-open');
+      const rowCode = tr.querySelector('td code');
+      if (!cell || !rowCode || cell.dataset.edDiscardInit) return;
+      const numMatch = /^#?(\d+)$/.exec((rowCode.textContent || '').trim());
+      if (!numMatch) return;
+      cell.dataset.edDiscardInit = '1';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'danger ed-discard-row-btn';
+      btn.textContent = 'Delete';
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        discardJobByNumber(numMatch[1], btn, () => {
+          tr.remove();
+          const refreshBtn = mainJobs.querySelector('.dash-header-actions button:not(.ed-new-job-btn)');
+          if (refreshBtn) refreshBtn.click();
+        });
+      });
+      cell.appendChild(btn);
+    });
+  }
+
+  function escHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+
+  function renderWikiPreviewHtml(md) {
+    const src = String(md || '').replace(/\r\n/g, '\n');
+    if (!src.trim()) return '<p class="ed-wp-empty">Nothing to preview yet. Write some markdown below.</p>';
+    const blocks = [];
+    const fenced = [];
+    const withTokens = src.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+      const idx = fenced.length;
+      fenced.push(`<pre><code${lang ? ` class="lang-${escHtml(lang)}"` : ''}>${escHtml(code.replace(/\n$/, ''))}</code></pre>`);
+      return `\n@@FENCE_${idx}@@\n`;
+    });
+
+    const inline = (txt) => {
+      let out = escHtml(txt);
+      out = out.replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`);
+      out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      out = out.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, label) =>
+        `<a href="/wiki/${encodeURIComponent(target.trim())}" target="_blank" rel="noopener">${label || target}</a>`
+      );
+      out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
+        const u = url.trim();
+        if (/^(https?:\/\/|\/|#)/i.test(u)) {
+          return `<a href="${escHtml(u)}" target="_blank" rel="noopener">${label}</a>`;
+        }
+        return label;
+      });
+      return out;
+    };
+
+    const lines = withTokens.split('\n');
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      const fMatch = /^@@FENCE_(\d+)@@$/.exec(line.trim());
+      if (fMatch) { blocks.push(fenced[Number(fMatch[1])]); i++; continue; }
+      if (!line.trim()) { i++; continue; }
+      if (/^---+$/.test(line.trim())) { blocks.push('<hr>'); i++; continue; }
+      const hMatch = /^(#{1,4})\s+(.+)$/.exec(line);
+      if (hMatch) {
+        const lvl = hMatch[1].length;
+        blocks.push(`<h${lvl}>${inline(hMatch[2])}</h${lvl}>`);
+        i++;
+        continue;
+      }
+      if (/^>\s?/.test(line)) {
+        const qLines = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) {
+          qLines.push(inline(lines[i].replace(/^>\s?/, '')));
+          i++;
+        }
+        blocks.push(`<blockquote><p>${qLines.join('<br>')}</p></blockquote>`);
+        continue;
+      }
+      if (/^[-*]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+          items.push(`<li>${inline(lines[i].replace(/^[-*]\s+/, ''))}</li>`);
+          i++;
+        }
+        blocks.push(`<ul>${items.join('')}</ul>`);
+        continue;
+      }
+      if (/^\d+\.\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+          items.push(`<li>${inline(lines[i].replace(/^\d+\.\s+/, ''))}</li>`);
+          i++;
+        }
+        blocks.push(`<ol>${items.join('')}</ol>`);
+        continue;
+      }
+      const pLines = [];
+      while (
+        i < lines.length &&
+        lines[i].trim() &&
+        !/^(#{1,4}\s+|>\s?|[-*]\s+|\d+\.\s+|---+$|@@FENCE_\d+@@$)/.test(lines[i])
+      ) {
+        pLines.push(inline(lines[i]));
+        i++;
+      }
+      if (pLines.length) blocks.push(`<p>${pLines.join(' ')}</p>`);
+    }
+    return blocks.join('\n');
+  }
+
+  function mountWikiCreatePreviewUI() {
+    const mainCreate = document.getElementById('main-create');
+    if (!mainCreate || mainCreate.dataset.edPreviewInit) return;
+    const form = mainCreate.querySelector('form.create-layout');
+    const headerActions = mainCreate.querySelector('.editor-header .editor-actions');
+    const footer = mainCreate.querySelector('.create-footer');
+    if (!form) return;
+    mainCreate.dataset.edPreviewInit = '1';
+
+    let previewEl = document.getElementById('ed-wiki-preview');
+    if (!previewEl) {
+      previewEl = document.createElement('section');
+      previewEl.id = 'ed-wiki-preview';
+      previewEl.className = 'ed-wiki-preview';
+      previewEl.hidden = true;
+      previewEl.setAttribute('aria-label', 'Wiki page preview');
+      previewEl.innerHTML = `
+        <div class="ed-wp-head">
+          <div class="ed-wp-meta">
+            <span class="ed-wp-badge">PREVIEW</span>
+            <strong class="ed-wp-title"></strong>
+            <span class="ed-wp-note">Not yet saved — edit below and preview again, or click Create page to save.</span>
+          </div>
+          <div class="ed-wp-acts">
+            <button type="button" class="secondary outline ed-wp-jump">Jump to edit</button>
+            <button type="button" class="secondary outline ed-wp-hide">Hide</button>
+          </div>
+        </div>
+        <div class="ed-wp-body wiki-body"></div>
+      `;
+      form.insertAdjacentElement('beforebegin', previewEl);
+    }
+
+    const runPreview = () => {
+      const titleInput = mainCreate.querySelector('#create-title');
+      const pathInput = mainCreate.querySelector('#create-path');
+      const ta = mainCreate.querySelector('textarea');
+      const titleVal = (titleInput?.value || '').trim() || (pathInput?.value || '').trim() || 'Untitled page';
+      const titleEl = previewEl.querySelector('.ed-wp-title');
+      const bodyEl = previewEl.querySelector('.ed-wp-body');
+      if (titleEl) titleEl.textContent = titleVal;
+      if (bodyEl) bodyEl.innerHTML = renderWikiPreviewHtml(ta?.value || '');
+      previewEl.hidden = false;
+      previewEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    previewEl.querySelector('.ed-wp-hide')?.addEventListener('click', () => {
+      previewEl.hidden = true;
+    });
+    previewEl.querySelector('.ed-wp-jump')?.addEventListener('click', () => {
+      const ta = mainCreate.querySelector('textarea');
+      if (ta) {
+        ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        ta.focus();
+      }
+    });
+
+    const addPreviewBtn = (container) => {
+      if (!container || container.querySelector('.ed-wiki-preview-btn')) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'secondary outline ed-wiki-preview-btn';
+      btn.textContent = 'Preview';
+      btn.addEventListener('click', runPreview);
+      const primary = container.querySelector('button:not(.secondary):not(.outline)');
+      if (primary) container.insertBefore(btn, primary);
+      else container.appendChild(btn);
+    };
+
+    addPreviewBtn(headerActions);
+    addPreviewBtn(footer);
+
+    // ── Single Feature Image panel below the body field (URL or Upload, replaces on change) ──
+    const createMain = mainCreate.querySelector('.create-main');
+    if (createMain && !document.getElementById('ed-wiki-tools')) {
+      const tools = document.createElement('section');
+      tools.id = 'ed-wiki-tools';
+      tools.className = 'ed-wiki-tools';
+      tools.innerHTML = `
+        <div class="ed-wt-card ed-wt-media">
+          <div class="ed-wt-head">
+            <span>FEATURE IMAGE</span>
+            <div class="ed-wm-hacts">
+              <button type="button" class="secondary outline ed-wm-pick">Upload image</button>
+              <button type="button" class="danger ed-wm-clear" hidden>Remove</button>
+              <input type="file" accept="image/*" class="ed-wm-file" hidden>
+            </div>
+          </div>
+          <div class="ed-wm-feature">
+            <div class="ed-wm-thumb" hidden><img alt="Feature image preview"></div>
+            <div class="ed-wm-controls">
+              <div class="ed-wm-urlrow">
+                <input type="url" class="ed-wm-url" placeholder="https://... or /assets/wiki/... (image URL)">
+                <button type="button" class="secondary outline ed-wm-seturl">Set URL</button>
+              </div>
+              <p class="ed-wm-msg">Single feature image per page. Setting a URL or uploading replaces the current image.</p>
+            </div>
+          </div>
+        </div>
+      `;
+      createMain.appendChild(tools);
+
+      const ta = mainCreate.querySelector('textarea');
+      const pathInput = mainCreate.querySelector('#create-path');
+      const titleInput = mainCreate.querySelector('#create-title');
+      const fileInp = tools.querySelector('.ed-wm-file');
+      const pickBtn = tools.querySelector('.ed-wm-pick');
+      const clearBtn = tools.querySelector('.ed-wm-clear');
+      const urlInp = tools.querySelector('.ed-wm-url');
+      const setUrlBtn = tools.querySelector('.ed-wm-seturl');
+      const mediaMsg = tools.querySelector('.ed-wm-msg');
+      const thumbBox = tools.querySelector('.ed-wm-thumb');
+      const thumbImg = thumbBox?.querySelector('img');
+
+      const FEATURE_RE = /^!\[[^\]]*\]\(([^)]+)\)\s*\n?/;
+
+      const syncThumbFromBody = () => {
+        const m = FEATURE_RE.exec(String(ta?.value || ''));
+        const curUrl = m ? m[1].trim() : '';
+        if (curUrl && thumbBox && thumbImg) {
+          thumbImg.src = curUrl;
+          thumbBox.hidden = false;
+          if (clearBtn) clearBtn.hidden = false;
+          if (urlInp && !urlInp.value) urlInp.value = curUrl;
+        } else {
+          if (thumbBox) thumbBox.hidden = true;
+          if (thumbImg) thumbImg.removeAttribute('src');
+          if (clearBtn) clearBtn.hidden = true;
+        }
+      };
+
+      const setFeatureImage = (url) => {
+        if (!ta) return;
+        const cleanUrl = String(url || '').trim();
+        const alt = String(titleInput?.value || pathInput?.value || 'Feature image').trim();
+        const current = String(ta.value || '');
+        const stripped = current.replace(FEATURE_RE, '');
+        if (!cleanUrl) {
+          ta.value = stripped;
+        } else {
+          const line = `![${alt}](${cleanUrl})`;
+          ta.value = stripped ? `${line}\n\n${stripped.replace(/^\n+/, '')}` : `${line}\n`;
+        }
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        syncThumbFromBody();
+      };
+
+      const showMediaMsg = (txt, isErr = false) => {
+        if (!mediaMsg) return;
+        mediaMsg.textContent = txt;
+        mediaMsg.dataset.kind = isErr ? 'err' : 'ok';
+      };
+
+      pickBtn?.addEventListener('click', () => {
+        const pgPath = String(pathInput?.value || '').trim();
+        if (!pgPath) {
+          showMediaMsg('Enter a Path above before uploading an image.', true);
+          pathInput?.focus();
+          return;
+        }
+        fileInp?.click();
+      });
+
+      fileInp?.addEventListener('change', async () => {
+        const file = fileInp.files?.[0];
+        const pgPath = String(pathInput?.value || '').trim();
+        if (!file || !pgPath) return;
+        pickBtn.disabled = true;
+        showMediaMsg('Uploading feature image...');
+        try {
+          const fd = new FormData();
+          fd.append('path', pgPath);
+          fd.append('file', file, file.name);
+          const headers = {};
+          const token = getAdminToken();
+          if (token) headers.Authorization = `Bearer ${token}`;
+          const res = await fetch('/api/edgerunners/wiki-image/upload', { method: 'POST', headers, body: fd });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
+          if (urlInp) urlInp.value = data.url || '';
+          setFeatureImage(data.url);
+          showMediaMsg('Feature image uploaded and set.');
+        } catch (err) {
+          showMediaMsg(err instanceof Error ? err.message : 'Upload failed.', true);
+        } finally {
+          pickBtn.disabled = false;
+          fileInp.value = '';
+        }
+      });
+
+      setUrlBtn?.addEventListener('click', () => {
+        const url = String(urlInp?.value || '').trim();
+        if (!url || !/^(https?:\/\/|\/)/i.test(url)) {
+          showMediaMsg('Enter a valid http(s):// or / image URL.', true);
+          urlInp?.focus();
+          return;
+        }
+        setFeatureImage(url);
+        showMediaMsg('Feature image URL set.');
+      });
+
+      clearBtn?.addEventListener('click', () => {
+        if (urlInp) urlInp.value = '';
+        setFeatureImage('');
+        showMediaMsg('Feature image removed.');
+      });
+
+      ta?.addEventListener('input', syncThumbFromBody);
+      syncThumbFromBody();
+    }
+  }
+
   function syncAdminEnhancements() {
     mountUserMenu();
     mountNewJobUI();
+    mountDiscardJobUI();
+    mountWikiCreatePreviewUI();
     mountDataPoolSettingsUI();
     mountDbRowClick();
   }

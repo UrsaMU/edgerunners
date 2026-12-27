@@ -1,4 +1,4 @@
-import { extname, join, normalize } from "@std/path";
+import { extname, join, normalize, SEPARATOR } from "@std/path";
 
 const PUBLIC_ROOT = join(Deno.cwd(), "public");
 
@@ -29,7 +29,7 @@ export async function servePublicAsset(
     return new Response("Forbidden", { status: 403 });
   }
   const filePath = join(PUBLIC_ROOT, rel);
-  if (!filePath.startsWith(PUBLIC_ROOT)) {
+  if (filePath !== PUBLIC_ROOT && !filePath.startsWith(PUBLIC_ROOT + SEPARATOR)) {
     return new Response("Forbidden", { status: 403 });
   }
   try {
@@ -41,6 +41,7 @@ export async function servePublicAsset(
       headers: {
         "Content-Type": ct,
         "Cache-Control": "public, max-age=60",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch {

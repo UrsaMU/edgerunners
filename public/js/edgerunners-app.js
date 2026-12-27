@@ -121,7 +121,8 @@
       const errEl = $('#ed-auth-err');
       if (errEl) errEl.textContent = '';
       const mode = form.dataset.mode || 'login';
-      const next = form.dataset.next || '/play';
+      const rawNext = form.dataset.next || '/play';
+      const next = (rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.includes('\\')) ? rawNext : '/play';
       const fd = new FormData(form);
       const username = String(fd.get('username') || '').trim();
       const password = String(fd.get('password') || '');
@@ -335,6 +336,24 @@
         const body = mk('span', '');
         body.append(...el.childNodes);
         el.append(mk('span', 'er-tag', (d.tag || 'SYS').toUpperCase()), body);
+      } else if (el.classList.contains('er-roll')) {
+        const r = (d.result || '').toLowerCase();
+        if (r === 'success') el.classList.add('ok');
+        if (r === 'fail') el.classList.add('fail');
+        if (r === 'crit') el.classList.add('crit');
+        const body = mk('span', 'd');
+        body.append(...el.childNodes);
+        const h = mk('span', 'h');
+        h.append(
+          mk('b', '', d.who || ''),
+          document.createTextNode(` // ${d.skill || 'roll'}${d.dv ? ' vs DV ' + d.dv : ''}`)
+        );
+        el.append(
+          mk('span', 't', d.total || '?'),
+          h,
+          mk('span', 'r', r === 'crit' ? 'CRITICAL' : r === 'fail' ? 'FAILED' : r ? 'SUCCESS' : 'ROLL'),
+          body
+        );
       } else if (el.classList.contains('er-net-msg')) {
         const isMail = d.kind === 'mail';
         el.classList.add('er-net');
@@ -380,13 +399,28 @@
       clearUnread();
     });
 
+    function sanitizeWsHtml(raw) {
+      const doc = new DOMParser().parseFromString(String(raw || ''), 'text/html');
+      doc.querySelectorAll('script,iframe,object,embed,style,link,meta').forEach((el) => el.remove());
+      doc.querySelectorAll('*').forEach((el) => {
+        for (const attr of [...el.attributes]) {
+          const nm = attr.name.toLowerCase();
+          const val = String(attr.value || '').trim().toLowerCase();
+          if (nm.startsWith('on') || ((nm === 'href' || nm === 'src' || nm === 'action') && (val.startsWith('javascript:') || val.startsWith('data:text/html')))) {
+            el.removeAttribute(attr.name);
+          }
+        }
+      });
+      return doc.body.innerHTML;
+    }
+
     const renderFeed = () => {
       if (!feed) return;
       const ch = PL.ch.find((c) => c.k === PL.cur) || PL.ch[0];
       ch.unread = 0;
       feed.innerHTML = '';
       const tpl = document.createElement('template');
-      tpl.innerHTML = ch.feed.join('');
+      tpl.innerHTML = sanitizeWsHtml(ch.feed.join(''));
       [...tpl.content.children].forEach(erDecorate);
       feed.append(tpl.content);
       feed.scrollTop = feed.scrollHeight;
@@ -405,7 +439,7 @@
       if (feed && PL.cur.toLowerCase() === ch.k.toLowerCase()) {
         const atBot = isAtBottom();
         const tpl = document.createElement('template');
-        tpl.innerHTML = html;
+        tpl.innerHTML = sanitizeWsHtml(html);
         [...tpl.content.children].forEach(erDecorate);
         feed.append(tpl.content);
         if (atBot) {
@@ -428,11 +462,16 @@
       const avHtml = /^(\/|https?:\/\/)/i.test(chr.avatar || '')
         ? `<img src="${esc(chr.avatar)}" alt="${esc(me)}">`
         : esc(ini);
-      const g = (lbl, max, cur, col) => {
+      const g = (lbl, max, cur, cls) => {
         const pct = Math.max(0, Math.min(100, Math.round((cur / Math.max(1, max)) * 100)));
-        return `<div class="pl-g" style="--gc:${col}"><span>${lbl}</span><span class="bar"><i style="width:${pct}%"></i></span><span class="v">${max}${cur !== max ? `<em>(${cur})</em>` : ''}</span></div>`;
+        return `<div class="pl-g ${cls}"><span>${lbl}</span><span class="bar"><i data-pct="${pct}"></i></span><span class="v">${max}${cur !== max ? `<em>(${cur})</em>` : ''}</span></div>`;
       };
-      box.innerHTML = `<div><div class="top"><span class="av" aria-hidden="true">${avHtml}</span><span><span class="nm">${esc(me)}</span><span class="rl">${esc(chr.role || 'Edgerunner')} // ${esc(chr.ability || 'Interface')} ${chr.rank || 0}</span></span></div>${g('HP', chr.max_hp || 40, chr.hp || 40, 'var(--g)')}${g('EMP', chr.max_emp || chr.emp || 6, chr.emp || 0, 'var(--v)')}<div class="eb"><span>Eddies</span><b>${Number(chr.eb || 0).toLocaleString('en-US')} eb</b></div><a class="sh" href="${esc(pv.dataset.sheetUrl || '/characters')}">Full sheet &rsaquo;</a></div>`;
+      const maxHp = chr.max_hp ?? 40;
+      const curHp = chr.hp ?? maxHp;
+      const maxEmp = chr.max_emp ?? chr.emp ?? 6;
+      const curEmp = chr.emp ?? maxEmp;
+      box.innerHTML = `<div><div class="top"><span class="av" aria-hidden="true">${avHtml}</span><span><span class="nm">${esc(me)}</span><span class="rl">${esc(chr.role || 'Edgerunner')} // ${esc(chr.ability || 'Interface')} ${chr.rank || 0}</span></span></div>${g('HP', maxHp, curHp, 'pl-g-hp')}${g('EMP', maxEmp, curEmp, 'pl-g-emp')}<div class="eb"><span>Eddies</span><b>${Number(chr.eb || 0).toLocaleString('en-US')} eb</b></div><a class="sh" href="${esc(pv.dataset.sheetUrl || '/characters')}">Full sheet &rsaquo;</a></div>`;
+      box.querySelectorAll('.pl-g .bar i[data-pct]').forEach((el) => { el.style.width = el.dataset.pct + '%'; });
     };
 
     const renderMailCard = () => {
@@ -569,15 +608,134 @@
     syncChannels();
     syncMail();
 
+    const parseRollHtml = (clean, lines) => {
+      // 1. Weapon / Brawl damage: Name :: Label damage Nd6 (r1, r2) = Total [CRITICAL INJURY! +5 HP]
+      const dmgM = /^(.+?)\s*::\s*(.+?)\s+damage\s+(\d+d6)\s*\(([^)]+)\)\s*=\s*(-?\d+)(.*)$/i.exec(clean);
+      if (dmgM) {
+        const [, who, label, dice, rolls, total, tail] = dmgM;
+        const crit = /CRITICAL INJURY/i.test(tail);
+        const how = `${dice} (${rolls})${crit ? '. Critical Injury, plus 5 straight to HP.' : ''}`;
+        return `<div class="er-roll" data-who="${esc(who.trim())}" data-skill="${esc(label.trim())} damage" data-total="${esc(total)}"${crit ? ' data-result="crit"' : ''}>${esc(how)}</div>`;
+      }
+
+      // 2. Skill / Stat check: Name :: STAT(v) [+ Skill(v)] ... = Total [vs DV15 ->|→ [::] SUCCESS|FAILURE]
+      const skM = /^(.+?)\s*::\s*(.+?)\s+=\s+(-?\d+)(?:\s+vs\s+DV\s*(\d+)\s*(?:->|\u2192)\s*(?:::\s*)?(SUCCESS|FAILURE))?\s*$/i.exec(clean);
+      if (skM) {
+        const [, who, expr, total, dv, outcome] = skM;
+        const isCrit = /\[CRIT!\]/i.test(expr);
+        const isFail = /\[FUMBLE!\]/i.test(expr);
+        const cleanExpr = expr.replace(/\s*\[(CRIT|FUMBLE)!\]/gi, '').trim();
+        const partTokens = cleanExpr.split(/\s*\+\s*/);
+        let skillName = '';
+        for (const tok of partTokens) {
+          const m = /^([^(]+)\((-?\d+)\)$/.exec(tok.trim());
+          if (m && m[1].trim() !== '1d10') {
+            skillName = m[1].trim();
+          }
+        }
+        const res = outcome
+          ? (outcome.toUpperCase() === 'SUCCESS' ? 'success' : 'fail')
+          : isCrit
+          ? 'crit'
+          : isFail
+          ? 'fail'
+          : '';
+        return `<div class="er-roll" data-who="${esc(who.trim())}" data-skill="${esc(skillName || 'Check')}"${dv ? ` data-dv="${esc(dv)}"` : ''}${res ? ` data-result="${res}"` : ''} data-total="${esc(total)}">${esc(cleanExpr)}</div>`;
+      }
+
+      // 3. Plain dice roll: Name rolls 1d10 -> ... = Total | Name rolls 3d6 -> [4, 2, 6] = 12
+      const plM = /^(.+?)\s+rolls\s+(\S+)\s*->\s*(.+?)\s*=\s*(-?\d+)\s*$/i.exec(clean);
+      if (plM) {
+        const [, who, label, howRaw, total] = plM;
+        const isCrit = /\(crit!\)/i.test(howRaw) ||
+          (/^\d*d6/i.test(label) && (howRaw.match(/\b6\b/g) || []).length > 1);
+        const isFumble = /\(fumble!\)/i.test(howRaw);
+        const res = isCrit ? 'crit' : isFumble ? 'fail' : '';
+        const how = `${label} (${howRaw.replace(/^\[|\]$/g, '').replace(/\s*\((?:crit|fumble)!\)/gi, '')})`;
+        return `<div class="er-roll" data-who="${esc(who.trim())}" data-skill="${esc(label)}"${res ? ` data-result="${res}"` : ''} data-total="${esc(total)}">${esc(how)}</div>`;
+      }
+
+      // 4. Initiative (single-line updates or COMBAT INITIATED block)
+      const initUpd = /^Initiative updated to\s+(-?\d+)\.?$/i.exec(clean);
+      if (initUpd) {
+        return `<div class="er-roll" data-who="${esc(meHandle())}" data-skill="Initiative" data-total="${esc(initUpd[1])}">Initiative updated</div>`;
+      }
+      const initJoin = /^(.+?)\s+joins combat\s*--\s*initiative\s+(-?\d+)\.?$/i.exec(clean);
+      if (initJoin) {
+        return `<div class="er-roll" data-who="${esc(initJoin[1].trim())}" data-skill="Initiative" data-total="${esc(initJoin[2])}">Joined combat queue</div>`;
+      }
+      if (/COMBAT INITIATED/i.test(clean)) {
+        const whoM = /COMBATANT\s+(.+)/i.exec(clean);
+        const valM = /INITIATIVE\s+(-?\d+)\s*(?:\(([^)]+)\))?/i.exec(clean);
+        if (whoM && valM) {
+          return `<div class="er-roll" data-who="${esc(whoM[1].trim())}" data-skill="Initiative" data-total="${esc(valM[1])}">${esc(valM[2] || 'Combat initiated')}</div>`;
+        }
+      }
+
+      // 5. Death Save block
+      if (/DEATH SAVE/i.test(clean)) {
+        const whoM = /MEAT\s+(.+)/i.exec(clean);
+        const rollM = /ROLL\s+(-?\d+)/i.exec(clean);
+        const thrM = /THRESHOLD\s+(-?\d+)/i.exec(clean);
+        const survived = /SURVIVED!/i.test(clean);
+        if (whoM && rollM) {
+          const need = thrM ? thrM[1] : '?';
+          const how = `1d10 (${rollM[1]}), needs <= ${need}. ${survived ? 'You live another turn.' : 'You flatline.'}`;
+          return `<div class="er-roll" data-who="${esc(whoM[1].trim())}" data-skill="Death save" data-total="${esc(rollM[1])}" data-result="${survived ? 'success' : 'fail'}">${esc(how)}</div>`;
+        }
+      }
+
+      // 6. Attack / Called Shot block
+      const atkHdr = /ATTACK\s+(.+?)\s*(?:->|\u2192)\s*(.+?)(?:\s+\[|$)/im.exec(clean);
+      if (atkHdr) {
+        const d10M = /\bD10\s+(-?\d+)/i.exec(clean);
+        const totM = /\bTOTAL\s+(-?\d+)/i.exec(clean);
+        const defM = /\bDEF\s+(-?\d+)/i.exec(clean);
+        const netM = /\bNET\s+(-?\d+)/i.exec(clean);
+        const rawM = /\bRAW\s+(-?\d+)/i.exec(clean);
+        const hit = /\bHIT!/i.test(clean);
+        const crit = /\[CRIT!\]/i.test(clean);
+        const res = hit ? (crit ? 'crit' : 'success') : 'fail';
+        if (totM) {
+          const bits = [];
+          if (d10M) bits.push(`1d10 (${d10M[1]})`);
+          if (rawM && netM) bits.push(`DMG ${rawM[1]} (NET ${netM[1]})`);
+          else if (!hit) bits.push('Missed');
+          return `<div class="er-roll" data-who="${esc(atkHdr[1].trim())}" data-skill="Attack -> ${esc(atkHdr[2].trim())}"${defM ? ` data-dv="${esc(defM[1])}"` : ''} data-total="${esc(totM[1])}" data-result="${res}">${esc(bits.join(' · ') || 'Attack roll')}</div>`;
+        }
+      }
+
+      // 7. Facedown block
+      const fdHdr = /FACEDOWN\s+(.+?)\s+vs\s+(.+)/im.exec(clean);
+      if (fdHdr && lines.length > 2) {
+        const winM = /Result:\s*(.+?)\s+wins the facedown!/i.exec(clean);
+        const tie = /Result:\s*TIE/i.test(clean);
+        const totals = [...clean.matchAll(/=\s*(-?\d+)/g)].map((m) => m[1]);
+        const res = tie ? '' : winM && winM[1].trim().toLowerCase() === fdHdr[1].trim().toLowerCase() ? 'success' : 'fail';
+        return `<div class="er-roll" data-who="${esc(fdHdr[1].trim())}" data-skill="Facedown vs ${esc(fdHdr[2].trim())}" data-total="${esc(totals[0] || '?')}"${res ? ` data-result="${res}"` : ''}>${esc(tie ? 'Facedown tied' : winM ? `${winM[1].trim()} wins the facedown` : 'Facedown')}</div>`;
+      }
+
+      return null;
+    };
+
     const formatGameMessage = (rawMsg) => {
       const text = String(rawMsg || '').replace(/\r\n/g, '\n').trim();
       if (!text) return;
+      if (/^<div\s+class="[^"]*\ber-roll\b/i.test(text)) {
+        plPush(PL.cur, text);
+        return;
+      }
       const clean = stripAnsi(text).trim();
       if (!clean) return;
       const now = nowHM();
 
       // Structured room look output (UrsaMU "=====\n==== [ Room Name ] ====\n=====" or plain "Room Name(#id)")
       const lines = clean.split('\n');
+      const rollHtml = parseRollHtml(clean, lines);
+      if (rollHtml) {
+        plPush(PL.cur, rollHtml);
+        return;
+      }
       let hdrIdx = 0;
       while (hdrIdx < lines.length && /^[=\-─═\s]*$/.test(lines[hdrIdx])) hdrIdx++;
       const firstLine = (lines[hdrIdx] || '').trim();
@@ -799,6 +957,16 @@
     };
 
     const SLASH_CMDS = [
+      ['/roll ', 'Roll a skill, stat, stat+skill, or NdX (/roll perception vs 13)'],
+      ['/damage ', 'Roll weapon or brawl damage (/damage [brawl])'],
+      ['/init', 'Roll combat initiative (REF + 1d10)'],
+      ['/attack ', 'Attack a target (/attack <target>)'],
+      ['/brawl/', 'Brawl maneuver (/brawl/grab|throw|disarm|pin|choke <target>)'],
+      ['/facedown ', 'Roll COOL + Reputation facedown (/facedown <target>)'],
+      ['/deathsave', 'Roll a death save (BODY vs 1d10)'],
+      ['/luck ', 'Spend LUCK points (/luck <n>)'],
+      ['/stabilize ', 'Stabilize a wounded runner (/stabilize <target>)'],
+      ['/firstaid ', 'Apply first aid (/firstaid <target>)'],
       ['/r ', 'Quick-reply to last incoming page'],
       ['/page ', 'Page a runner (/page handle=msg)'],
       ['/cmd ', 'Send raw game command'],

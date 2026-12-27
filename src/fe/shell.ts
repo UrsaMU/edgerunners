@@ -179,7 +179,7 @@ export function renderShell(opts: ShellOpts): string {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles/edgerunners.css">
-  <link rel="stylesheet" href="/styles/edgerunners-play.css?v=12">
+  <link rel="stylesheet" href="/styles/edgerunners-play.css?v=14">
   ${opts.extraHead || ""}
 </head>
 <body class="${esc(opts.bodyClass || "")}">
@@ -237,7 +237,7 @@ export function renderShell(opts: ShellOpts): string {
   <script src="/vendor/gsap/ScrambleTextPlugin.min.js"></script>
   <script type="module" src="/js/edgerunners-gl.js?v=2"></script>
   <script src="/js/edgerunners-ui.js" defer></script>
-  <script src="/js/edgerunners-app.js?v=36" defer></script>
+  <script src="/js/edgerunners-app.js?v=41" defer></script>
   ${opts.extraScripts || ""}
 </body>
 </html>`;

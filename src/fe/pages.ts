@@ -1,14 +1,33 @@
-import { join } from "@std/path";
+import { join, SEPARATOR } from "@std/path";
 import { dbojs, getConfig } from "@ursamu/mush";
 import { getNote } from "@ursamu/notes";
-import { type FeUser, hasDeckInCpr, isApprovedCpr } from "./auth.ts";
+import { type FeUser, isApprovedCpr, safeNextUrl } from "./auth.ts";
 import { esc, renderShell } from "./shell.ts";
 
 function htmlRes(html: string, status = 200): Response {
   return new Response(html, {
     status,
-    headers: { "Content-Type": "text/html; charset=utf-8" },
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+    },
   });
+}
+
+function safeWikiHref(raw: string): string | null {
+  const s = raw.trim();
+  if (!s) return null;
+  if (s.startsWith("#")) return s;
+  if (s.startsWith("/") && !s.startsWith("//")) return s;
+  try {
+    const u = new URL(s);
+    if (u.protocol === "https:" || u.protocol === "http:" || u.protocol === "mailto:") {
+      return u.href;
+    }
+  } catch { /* ignore */ }
+  return null;
 }
 
 function formatInlineMd(raw: string): string {
@@ -17,8 +36,10 @@ function formatInlineMd(raw: string): string {
       `<a href="/wiki/${esc(String(target).trim())}">${label}</a>`)
     .replace(/\[\[([^\]]+)\]\]/g, (_m, target) =>
       `<a href="/wiki/${esc(String(target).trim())}">${target}</a>`)
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label, href) =>
-      `<a href="${esc(String(href).trim())}">${label}</a>`)
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label, href) => {
+      const safe = safeWikiHref(String(href));
+      return safe ? `<a href="${esc(safe)}">${label}</a>` : label;
+    })
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/`([^`]+)`/g, "<code>$1</code>");
 }
@@ -130,7 +151,7 @@ export function renderAuthPage(
       ? "Register a new Night City handle and neural passcode."
       : "Authenticate your runner handle to connect to Night City."
   }</p>
-        <form id="ed-auth-form" data-mode="${mode}" data-next="${esc(nextUrl)}">
+        <form id="ed-auth-form" data-mode="${mode}" data-next="${esc(safeNextUrl(nextUrl, mode === "register" ? "/chargen" : "/play"))}">
           <div style="display:grid;gap:12px;margin-top:14px">
             <label style="display:grid;gap:4px">
               <span style="font:600 11px var(--mono);letter-spacing:.14em;color:var(--c)">HANDLE</span>
@@ -468,17 +489,29 @@ export async function renderWikiPage(
     );
   }
 
-  const safeSlug = rawSlug.replace(/[^a-zA-Z0-9/_-]/g, "");
+  const safeSlug = rawSlug.replace(/[^a-zA-Z0-9/_-]/g, "").replace(/^\/+/, "");
   const matched = entries.find((e) => e.slug === safeSlug);
   let md = matched?.body || "";
   let pageTitle = matched?.title.toUpperCase() || safeSlug.toUpperCase();
   if (!matched) {
-    try {
-      const raw = await Deno.readTextFile(join(wikiRoot, `${safeSlug}.md`));
-      const parsed = parseFrontmatter(raw);
-      md = parsed.body;
-      pageTitle = (parsed.meta.title || safeSlug).toUpperCase();
-    } catch {
+    const candidate = join(wikiRoot, `${safeSlug}.md`);
+    if (candidate.startsWith(wikiRoot + SEPARATOR)) {
+      try {
+        const raw = await Deno.readTextFile(candidate);
+        const parsed = parseFrontmatter(raw);
+        const isDraft = String(parsed.meta.draft || "").toLowerCase() === "true";
+        const readLock = String(parsed.meta.readLock || "").toLowerCase();
+        if ((isDraft || readLock === "staff") && !user?.isStaff) {
+          md = `# ACCESS DENIED\n\nStaff clearance required for \`${safeSlug}\`.`;
+          pageTitle = "ACCESS DENIED";
+        } else {
+          md = parsed.body;
+          pageTitle = (parsed.meta.title || safeSlug).toUpperCase();
+        }
+      } catch {
+        md = `# ${safeSlug}\n\nNo Data Pool entry found for \`${safeSlug}\`.`;
+      }
+    } else {
       md = `# ${safeSlug}\n\nNo Data Pool entry found for \`${safeSlug}\`.`;
     }
   }
