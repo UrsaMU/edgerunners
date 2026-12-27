@@ -610,10 +610,10 @@ button.danger:hover, .btn-danger:hover {
 }
 
 .ed-wt-card {
-  padding: 12px 14px;
-  background: rgba(5, 8, 16, 0.85);
-  border: 1px solid rgba(0, 240, 255, 0.28);
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  clip-path: none;
 }
 
 .ed-wt-head {
@@ -682,8 +682,7 @@ button.danger:hover, .btn-danger:hover {
 .ed-wm-frame {
   position: relative;
   width: 100%;
-  max-width: 280px;
-  aspect-ratio: 4 / 3;
+  height: 220px;
   margin-bottom: 10px;
   background: #04060c;
   border: 1px solid rgba(0, 240, 255, 0.45);
@@ -691,14 +690,6 @@ button.danger:hover, .btn-danger:hover {
   overflow: hidden;
   display: grid;
   place-items: center;
-}
-
-.ed-wm-frame::after {
-  content: "";
-  position: absolute;
-  inset: 5px;
-  border: 1px dashed rgba(0, 240, 255, 0.28);
-  pointer-events: none;
 }
 
 .ed-wm-frame img {
@@ -734,18 +725,18 @@ button.danger:hover, .btn-danger:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  max-width: 280px;
+  width: 100%;
 }
 
 .ed-wm-btns button {
-  padding: 6px 10px !important;
+  padding: 6px 12px !important;
   font-size: 10.5px !important;
 }
 
 .ed-wm-urlbox {
   display: flex;
   gap: 8px;
-  max-width: 420px;
+  width: 100%;
   margin-top: 10px;
 }
 
