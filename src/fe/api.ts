@@ -579,6 +579,96 @@ export async function edgerunnersApiHandler(
     return json({ ok: true, url });
   }
 
+  // GET /api/edgerunners/wiki-media — list inline wiki images
+  if (method === "GET" && path === "/api/edgerunners/wiki-media") {
+    if (!feUser.isStaff) {
+      return json({ ok: false, msg: "Staff privileges required." }, 403);
+    }
+    const dir = join(Deno.cwd(), "public", "assets", "wiki", "inline");
+    await Deno.mkdir(dir, { recursive: true });
+    const items: { name: string; url: string; size: number; mtime: number }[] = [];
+    for await (const entry of Deno.readDir(dir)) {
+      if (!entry.isFile || entry.name.startsWith(".")) continue;
+      const st = await Deno.stat(join(dir, entry.name)).catch(() => null);
+      items.push({
+        name: entry.name,
+        url: `/assets/wiki/inline/${encodeURIComponent(entry.name)}`,
+        size: st?.size ?? 0,
+        mtime: st?.mtime?.getTime() ?? 0,
+      });
+    }
+    items.sort((a, b) => b.mtime - a.mtime);
+    return json({ ok: true, items });
+  }
+
+  // POST /api/edgerunners/wiki-media/upload — upload inline wiki image
+  if (method === "POST" && path === "/api/edgerunners/wiki-media/upload") {
+    if (!feUser.isStaff) {
+      return json({ ok: false, msg: "Staff privileges required." }, 403);
+    }
+    let fd: FormData;
+    try {
+      fd = await req.formData();
+    } catch {
+      return json({ ok: false, msg: "Invalid multipart form data." }, 400);
+    }
+    const file = fd.get("file");
+    if (!(file instanceof File) || file.size === 0) {
+      return json({ ok: false, msg: "Image file required." }, 400);
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return json({ ok: false, msg: "Image must be 5 MB or smaller." }, 400);
+    }
+    const nameExtMatch = /\.(png|jpe?g|webp|gif)$/i.exec(file.name || "");
+    const fallbackExt = nameExtMatch
+      ? (nameExtMatch[1].toLowerCase() === "jpeg"
+        ? "jpg"
+        : nameExtMatch[1].toLowerCase())
+      : "";
+    const mime = file.type.toLowerCase();
+    const ext = AVATAR_MIME_EXT[mime] ||
+      (mime === "image/jpg" ? "jpg" : "") ||
+      fallbackExt;
+    if (!ext) {
+      return json(
+        { ok: false, msg: "Only PNG, JPG, WEBP, or GIF images are allowed." },
+        400,
+      );
+    }
+    const stem = (file.name || "image")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40) || "image";
+    const filename = `${stem}-${Date.now()}.${ext}`;
+    const dir = join(Deno.cwd(), "public", "assets", "wiki", "inline");
+    await Deno.mkdir(dir, { recursive: true });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await Deno.writeFile(join(dir, filename), bytes);
+    const url = `/assets/wiki/inline/${encodeURIComponent(filename)}`;
+    return json({ ok: true, item: { name: filename, url, size: bytes.length } });
+  }
+
+  // DELETE /api/edgerunners/wiki-media/:name — delete inline wiki image from storage
+  if (method === "DELETE" && path.startsWith("/api/edgerunners/wiki-media/")) {
+    if (!feUser.isStaff) {
+      return json({ ok: false, msg: "Staff privileges required." }, 403);
+    }
+    const rawName = decodeURIComponent(
+      path.slice("/api/edgerunners/wiki-media/".length),
+    ).trim();
+    if (!rawName || rawName.includes("/") || rawName.includes("\\") || rawName.includes("..")) {
+      return json({ ok: false, msg: "Invalid filename." }, 400);
+    }
+    const target = join(Deno.cwd(), "public", "assets", "wiki", "inline", rawName);
+    try {
+      await Deno.remove(target);
+      return json({ ok: true, deleted: true });
+    } catch {
+      return json({ ok: false, msg: "Image not found." }, 404);
+    }
+  }
+
   // deno-lint-ignore no-explicit-any
   let body: any = {};
   if (method === "POST") {
