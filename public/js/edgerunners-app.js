@@ -1155,7 +1155,8 @@
           if (ui && ui.type === 'chat') {
             const from = String(ui.name || 'Someone');
             const text = String(ui.text || '');
-            const kind = String(ui.kind || 'say');
+            const rawKind = String(ui.kind || 'say');
+            const kind = rawKind === 'channel' ? String(ui.channelMode || 'say') : rawKind;
             if (ui.avatar && !/^\/avatars\//i.test(ui.avatar)) {
               avSet(from, ui.avatar);
             }
