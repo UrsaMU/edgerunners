@@ -271,6 +271,7 @@ const edgerunnersConformatHandler = async (
   }
 
   if (lines.length === 0) return null;
+  lines.unshift("");
   return lines.join("\n");
 };
 
@@ -287,28 +288,37 @@ export function registerLookExtensions(): void {
   registerFooter(cyberFooter);
   registerFormatHandler("CONFORMAT", edgerunnersConformatHandler);
 
-  // Keep room header, exits divider, and footer aligned to looker's screen width when != 78.
+  // Keep room header, exits divider, and footer aligned to looker's screen width when != 78,
+  // and ensure a blank line separates the room description from the first section divider.
   gameHooks.on("look:text", (bag: { actor?: IDBObj; target?: IDBObj; text?: string }) => {
     if (!bag?.target?.flags?.has("room") || !bag.actor || typeof bag.text !== "string") {
       return;
     }
     const width = resolveScreenWidth(bag.actor);
-    if (width === DEFAULT_WIDTH) return;
     let txt = bag.text;
-    const oldExits = divider("Exits", "-", DEFAULT_WIDTH);
-    if (txt.includes(oldExits)) {
-      txt = txt.replace(oldExits, cyberDivider("Exits", "-", width));
+    if (width !== DEFAULT_WIDTH) {
+      const oldExits = divider("Exits", "-", DEFAULT_WIDTH);
+      if (txt.includes(oldExits)) {
+        txt = txt.replace(oldExits, cyberDivider("Exits", "-", width));
+      }
+      const oldFooter = footer("", "=", DEFAULT_WIDTH);
+      if (txt.endsWith(oldFooter)) {
+        txt = txt.slice(0, -oldFooter.length) + cyberFooter("", "=", width);
+      }
+      const nl = txt.indexOf("\n");
+      if (nl > 0) {
+        const first = txt.slice(0, nl);
+        const m = /\[ %ch%cy([\s\S]+?)%cn %ch%cm\]/.exec(first);
+        if (m) {
+          txt = cyberHeader(m[1], "=", width) + txt.slice(nl);
+        }
+      }
     }
-    const oldFooter = footer("", "=", DEFAULT_WIDTH);
-    if (txt.endsWith(oldFooter)) {
-      txt = txt.slice(0, -oldFooter.length) + cyberFooter("", "=", width);
-    }
-    const nl = txt.indexOf("\n");
-    if (nl > 0) {
-      const first = txt.slice(0, nl);
-      const m = /\[ %ch%cy([\s\S]+?)%cn %ch%cm\]/.exec(first);
-      if (m) {
-        txt = cyberHeader(m[1], "=", width) + txt.slice(nl);
+    const exitsDiv = cyberDivider("Exits", "-", width);
+    const exIdx = txt.indexOf(exitsDiv);
+    if (exIdx > 0 && !txt.includes(cyberDivider("Players", "-", width)) && !txt.includes(cyberDivider("Contents", "-", width))) {
+      if (txt[exIdx - 1] === "\n" && txt[exIdx - 2] !== "\n") {
+        txt = txt.slice(0, exIdx) + "\n" + txt.slice(exIdx);
       }
     }
     bag.text = txt;
