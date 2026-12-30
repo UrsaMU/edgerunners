@@ -17,6 +17,23 @@ export interface AdminMenuItem {
   enabled: boolean;
 }
 
+export type DropdownCondition = "all" | "unapproved" | "netrunner" | "staff";
+
+export interface PublicDropdownItem {
+  id: string;
+  label: string;
+  href: string;
+  condition: DropdownCondition;
+  enabled: boolean;
+}
+
+export interface AdminDropdownItem {
+  id: string;
+  label: string;
+  href: string;
+  enabled: boolean;
+}
+
 export interface FrontPageSettings {
   tag: string;
   title: string;
@@ -35,6 +52,8 @@ export interface FrontPageSettings {
 export interface MenuSettings {
   publicMenu: PublicMenuItem[];
   adminMenu: AdminMenuItem[];
+  publicUserMenu: PublicDropdownItem[];
+  adminUserMenu: AdminDropdownItem[];
   frontPage: FrontPageSettings;
 }
 
@@ -57,6 +76,26 @@ export const DEFAULT_ADMIN_MENU: AdminMenuItem[] = [
   { id: "settings", label: "Settings", enabled: true },
 ];
 
+export const DEFAULT_PUBLIC_USER_MENU: PublicDropdownItem[] = [
+  { id: "sheet", label: "My +sheet", href: "{sheet}", condition: "all", enabled: true },
+  { id: "chargen", label: "Chargen", href: "/chargen", condition: "unapproved", enabled: true },
+  { id: "cyberdeck", label: "Cyberdeck", href: "/deck", condition: "netrunner", enabled: true },
+  { id: "messages", label: "Messages", href: "/messages", condition: "all", enabled: true },
+  { id: "requests", label: "Requests", href: "/jobs", condition: "all", enabled: true },
+  { id: "admin", label: "Admin", href: "/admin/", condition: "staff", enabled: true },
+];
+
+export const DEFAULT_ADMIN_USER_MENU: AdminDropdownItem[] = [
+  { id: "home", label: "Public Home", href: "/", enabled: true },
+  { id: "datapool", label: "Data Pool", href: "/wiki", enabled: true },
+  { id: "play", label: "Play Grid", href: "/play", enabled: true },
+  { id: "characters", label: "Characters", href: "/characters", enabled: true },
+  { id: "sheet", label: "My +sheet", href: "{sheet}", enabled: true },
+  { id: "messages", label: "Messages", href: "/messages", enabled: true },
+  { id: "requests", label: "Requests", href: "/jobs", enabled: true },
+  { id: "settings", label: "Menu Settings", href: "/admin/settings", enabled: true },
+];
+
 export const DEFAULT_FRONT_PAGE: FrontPageSettings = {
   tag: "NIGHT CITY // 2045 // CYBERPUNK RED",
   title: "EDGERUNNERS",
@@ -76,6 +115,8 @@ function cloneDefaults(): MenuSettings {
   return {
     publicMenu: DEFAULT_PUBLIC_MENU.map((item) => ({ ...item })),
     adminMenu: DEFAULT_ADMIN_MENU.map((item) => ({ ...item })),
+    publicUserMenu: DEFAULT_PUBLIC_USER_MENU.map((item) => ({ ...item })),
+    adminUserMenu: DEFAULT_ADMIN_USER_MENU.map((item) => ({ ...item })),
     frontPage: { ...DEFAULT_FRONT_PAGE },
   };
 }
@@ -86,9 +127,16 @@ let loadedOnce = false;
 export function sanitizeMenuHref(raw: unknown, fallback = "/"): string {
   const s = String(raw ?? "").trim();
   if (!s) return fallback;
+  if (s === "{sheet}") return "{sheet}";
   if (s.startsWith("/") && !s.startsWith("//")) return s;
   if (/^https?:\/\//i.test(s)) return s;
   return fallback;
+}
+
+function sanitizeDropdownCondition(raw: unknown): DropdownCondition {
+  const s = String(raw ?? "").trim();
+  if (s === "unapproved" || s === "netrunner" || s === "staff") return s;
+  return "all";
 }
 
 function sanitizeVisibility(raw: unknown): MenuVisibility {
@@ -169,7 +217,45 @@ export function normalizeMenuSettings(raw: unknown): MenuSettings {
     tickerText: strOr(rawFp.tickerText, DEFAULT_FRONT_PAGE.tickerText, 400),
   };
 
-  return { publicMenu, adminMenu, frontPage };
+  const rawPubDrop = Array.isArray(data.publicUserMenu) ? data.publicUserMenu : null;
+  const rawAdmDrop = Array.isArray(data.adminUserMenu) ? data.adminUserMenu : null;
+
+  const publicUserMenu: PublicDropdownItem[] = rawPubDrop
+    ? rawPubDrop
+      .map((entry, idx) => {
+        const item = (entry && typeof entry === "object") ? entry as Record<string, unknown> : {};
+        const label = String(item.label ?? "").trim().slice(0, 60);
+        const href = sanitizeMenuHref(item.href, "");
+        if (!label || !href) return null;
+        return {
+          id: sanitizeId(item.id, idx, "pdrop"),
+          label,
+          href,
+          condition: sanitizeDropdownCondition(item.condition),
+          enabled: item.enabled !== false,
+        };
+      })
+      .filter((x): x is PublicDropdownItem => x !== null)
+    : DEFAULT_PUBLIC_USER_MENU.map((item) => ({ ...item }));
+
+  const adminUserMenu: AdminDropdownItem[] = rawAdmDrop
+    ? rawAdmDrop
+      .map((entry, idx) => {
+        const item = (entry && typeof entry === "object") ? entry as Record<string, unknown> : {};
+        const label = String(item.label ?? "").trim().slice(0, 60);
+        const href = sanitizeMenuHref(item.href, "");
+        if (!label || !href) return null;
+        return {
+          id: sanitizeId(item.id, idx, "adrop"),
+          label,
+          href,
+          enabled: item.enabled !== false,
+        };
+      })
+      .filter((x): x is AdminDropdownItem => x !== null)
+    : DEFAULT_ADMIN_USER_MENU.map((item) => ({ ...item }));
+
+  return { publicMenu, adminMenu, publicUserMenu, adminUserMenu, frontPage };
 }
 
 export async function loadMenuSettings(): Promise<MenuSettings> {

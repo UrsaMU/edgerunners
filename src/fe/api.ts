@@ -9,8 +9,10 @@ import {
 } from "./pages.ts";
 import {
   DEFAULT_ADMIN_MENU,
+  DEFAULT_ADMIN_USER_MENU,
   DEFAULT_FRONT_PAGE,
   DEFAULT_PUBLIC_MENU,
+  DEFAULT_PUBLIC_USER_MENU,
   loadMenuSettings,
   saveMenuSettings,
 } from "./menus.ts";
@@ -377,6 +379,8 @@ export async function edgerunnersApiHandler(
       defaults: {
         publicMenu: DEFAULT_PUBLIC_MENU,
         adminMenu: DEFAULT_ADMIN_MENU,
+        publicUserMenu: DEFAULT_PUBLIC_USER_MENU,
+        adminUserMenu: DEFAULT_ADMIN_USER_MENU,
         frontPage: DEFAULT_FRONT_PAGE,
       },
     });
@@ -896,6 +900,8 @@ export async function edgerunnersApiHandler(
     const settings = await saveMenuSettings({
       publicMenu: body.publicMenu ?? current.publicMenu,
       adminMenu: body.adminMenu ?? current.adminMenu,
+      publicUserMenu: body.publicUserMenu ?? current.publicUserMenu,
+      adminUserMenu: body.adminUserMenu ?? current.adminUserMenu,
       frontPage: body.frontPage ?? current.frontPage,
     });
     return json({ ok: true, settings });

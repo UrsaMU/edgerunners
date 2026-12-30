@@ -27,7 +27,7 @@ export interface ShellOpts {
 export function renderShell(opts: ShellOpts): string {
   const u = opts.user;
   const assets = "/assets";
-  const { publicMenu } = getCachedMenuSettings();
+  const { publicMenu, publicUserMenu } = getCachedMenuSettings();
   const canSee = (vis: string) => {
     if (vis === "authed") return Boolean(u);
     if (vis === "guest") return !u;
@@ -74,21 +74,27 @@ export function renderShell(opts: ShellOpts): string {
     ? (u.hasSheet ? `/characters/${encodeURIComponent(u.name)}` : "/chargen")
     : "/characters";
 
+  const canSeeDrop = (cond: string) => {
+    if (!u) return false;
+    if (cond === "unapproved") return !u.approved;
+    if (cond === "netrunner") return Boolean(u.approved && u.hasDeck);
+    if (cond === "staff") return Boolean(u.isStaff);
+    return true;
+  };
+
   const userLinks: { label: string; href: string; badgeHtml?: string }[] = u
-    ? [
-      { label: "My +sheet", href: sheetHref },
-      ...(!u.approved ? [{ label: "Chargen", href: "/chargen" }] : []),
-      ...(u.approved && u.hasDeck ? [{ label: "Cyberdeck", href: "/deck" }] : []),
-      {
-        label: "Messages",
-        href: "/messages",
-        badgeHtml: ' <span class="ustaff" id="nav-mail-badge" hidden>0</span>',
-      },
-      { label: "Requests", href: "/jobs" },
-      ...(u.isStaff
-        ? [{ label: "Admin", href: "/admin/", badgeHtml: ' <span class="ustaff">STAFF</span>' }]
-        : []),
-    ]
+    ? publicUserMenu
+      .filter((item) => item.enabled && canSeeDrop(item.condition))
+      .map((item) => {
+        const href = item.href === "{sheet}" ? sheetHref : item.href;
+        let badgeHtml = "";
+        if (item.id === "messages" || href === "/messages") {
+          badgeHtml = ' <span class="ustaff" id="nav-mail-badge" hidden>0</span>';
+        } else if (item.id === "admin" || href === "/admin/") {
+          badgeHtml = ' <span class="ustaff">STAFF</span>';
+        }
+        return { label: item.label, href, ...(badgeHtml ? { badgeHtml } : {}) };
+      })
     : [];
 
   const userMenu = u

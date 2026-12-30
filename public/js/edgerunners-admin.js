@@ -80,6 +80,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') setOpen(false);
     });
+    applyAdminMenuConfig();
   }
 
   function getAdminToken() {
@@ -1509,6 +1510,26 @@
         sideNav.appendChild(li);
       });
     }
+
+    const admDropList = document.querySelector('.ed-adm-ulist');
+    if (admDropList && Array.isArray(cachedMenuSettings.adminUserMenu)) {
+      const userName = (document.querySelector('.ed-adm-nm')?.textContent || 'Staff').trim();
+      const sheetHref = `/characters/${encodeURIComponent(userName)}`;
+      admDropList.innerHTML = '';
+      let num = 1;
+      cachedMenuSettings.adminUserMenu.forEach((item) => {
+        if (item.enabled === false || !item.href || !item.label) return;
+        const a = document.createElement('a');
+        a.className = 'ed-adm-ui';
+        a.setAttribute('role', 'menuitem');
+        a.href = item.href === '{sheet}' ? sheetHref : item.href;
+        const b = document.createElement('b');
+        b.textContent = String(num++).padStart(2, '0');
+        a.appendChild(b);
+        a.appendChild(document.createTextNode(item.label));
+        admDropList.appendChild(a);
+      });
+    }
   }
 
   async function ensureAdminMenuLoaded() {
@@ -1639,6 +1660,26 @@
           </div>
           <ul class="ed-me-list ed-me-admlist"></ul>
         </div>
+        <div class="ed-me-col">
+          <div class="ed-me-subhead">
+            <span>PUBLIC USER DROPDOWN</span>
+            <div class="ed-me-subacts">
+              <button type="button" class="secondary outline ed-me-addpdrop">+ Add Link</button>
+              <button type="button" class="secondary outline ed-me-resetpdrop">Reset</button>
+            </div>
+          </div>
+          <ul class="ed-me-list ed-me-pdroplist"></ul>
+        </div>
+        <div class="ed-me-col">
+          <div class="ed-me-subhead">
+            <span>ADMIN USER DROPDOWN</span>
+            <div class="ed-me-subacts">
+              <button type="button" class="secondary outline ed-me-addadrop">+ Add Link</button>
+              <button type="button" class="secondary outline ed-me-resetadrop">Reset</button>
+            </div>
+          </div>
+          <ul class="ed-me-list ed-me-adroplist"></ul>
+        </div>
       </div>
     `;
     host.appendChild(panel);
@@ -1646,9 +1687,11 @@
     const msgEl = panel.querySelector('.ed-me-msg');
     const pubListEl = panel.querySelector('.ed-me-publist');
     const admListEl = panel.querySelector('.ed-me-admlist');
+    const pdropListEl = panel.querySelector('.ed-me-pdroplist');
+    const adropListEl = panel.querySelector('.ed-me-adroplist');
     const saveBtn = panel.querySelector('.ed-me-save');
 
-    let state = { publicMenu: [], adminMenu: [], frontPage: {} };
+    let state = { publicMenu: [], adminMenu: [], publicUserMenu: [], adminUserMenu: [], frontPage: {} };
 
     const fpInputs = {
       tag: panel.querySelector('.ed-fp-tag'),
@@ -1807,6 +1850,99 @@
           admListEl.appendChild(li);
         });
       }
+
+      if (pdropListEl) {
+        pdropListEl.innerHTML = '';
+        state.publicUserMenu.forEach((item, idx) => {
+          const li = document.createElement('li');
+          li.className = 'ed-me-row';
+          li.innerHTML = `
+            <div class="ed-dp-move">
+              <button type="button" class="secondary outline ed-me-up" title="Move up"${idx === 0 ? ' disabled' : ''}>▲</button>
+              <button type="button" class="secondary outline ed-me-dn" title="Move down"${idx === state.publicUserMenu.length - 1 ? ' disabled' : ''}>▼</button>
+            </div>
+            <label class="ed-me-chk" title="Show in dropdown">
+              <input type="checkbox" class="ed-me-en"${item.enabled !== false ? ' checked' : ''}>
+            </label>
+            <input type="text" class="ed-me-lbl" placeholder="Label" value="${escHtml(item.label || '')}">
+            <input type="text" class="ed-me-href" placeholder="/path or {sheet}" value="${escHtml(item.href || '')}">
+            <select class="ed-me-vis" aria-label="Condition">
+              <option value="all"${item.condition === 'all' ? ' selected' : ''}>All users</option>
+              <option value="unapproved"${item.condition === 'unapproved' ? ' selected' : ''}>Unapproved</option>
+              <option value="netrunner"${item.condition === 'netrunner' ? ' selected' : ''}>Netrunners</option>
+              <option value="staff"${item.condition === 'staff' ? ' selected' : ''}>Staff only</option>
+            </select>
+            <button type="button" class="danger outline ed-me-del" title="Remove link">✕</button>
+          `;
+          li.querySelector('.ed-me-up')?.addEventListener('click', () => {
+            moveItem(state.publicUserMenu, idx, -1);
+            render();
+          });
+          li.querySelector('.ed-me-dn')?.addEventListener('click', () => {
+            moveItem(state.publicUserMenu, idx, 1);
+            render();
+          });
+          li.querySelector('.ed-me-en')?.addEventListener('change', (e) => {
+            item.enabled = e.target.checked;
+          });
+          li.querySelector('.ed-me-lbl')?.addEventListener('input', (e) => {
+            item.label = e.target.value;
+          });
+          li.querySelector('.ed-me-href')?.addEventListener('input', (e) => {
+            item.href = e.target.value;
+          });
+          li.querySelector('.ed-me-vis')?.addEventListener('change', (e) => {
+            item.condition = e.target.value;
+          });
+          li.querySelector('.ed-me-del')?.addEventListener('click', () => {
+            state.publicUserMenu.splice(idx, 1);
+            render();
+          });
+          pdropListEl.appendChild(li);
+        });
+      }
+
+      if (adropListEl) {
+        adropListEl.innerHTML = '';
+        state.adminUserMenu.forEach((item, idx) => {
+          const li = document.createElement('li');
+          li.className = 'ed-me-row';
+          li.innerHTML = `
+            <div class="ed-dp-move">
+              <button type="button" class="secondary outline ed-me-up" title="Move up"${idx === 0 ? ' disabled' : ''}>▲</button>
+              <button type="button" class="secondary outline ed-me-dn" title="Move down"${idx === state.adminUserMenu.length - 1 ? ' disabled' : ''}>▼</button>
+            </div>
+            <label class="ed-me-chk" title="Show in dropdown">
+              <input type="checkbox" class="ed-me-en"${item.enabled !== false ? ' checked' : ''}>
+            </label>
+            <input type="text" class="ed-me-lbl" placeholder="Label" value="${escHtml(item.label || '')}">
+            <input type="text" class="ed-me-href" placeholder="/path or {sheet}" value="${escHtml(item.href || '')}">
+            <button type="button" class="danger outline ed-me-del" title="Remove link">✕</button>
+          `;
+          li.querySelector('.ed-me-up')?.addEventListener('click', () => {
+            moveItem(state.adminUserMenu, idx, -1);
+            render();
+          });
+          li.querySelector('.ed-me-dn')?.addEventListener('click', () => {
+            moveItem(state.adminUserMenu, idx, 1);
+            render();
+          });
+          li.querySelector('.ed-me-en')?.addEventListener('change', (e) => {
+            item.enabled = e.target.checked;
+          });
+          li.querySelector('.ed-me-lbl')?.addEventListener('input', (e) => {
+            item.label = e.target.value;
+          });
+          li.querySelector('.ed-me-href')?.addEventListener('input', (e) => {
+            item.href = e.target.value;
+          });
+          li.querySelector('.ed-me-del')?.addEventListener('click', () => {
+            state.adminUserMenu.splice(idx, 1);
+            render();
+          });
+          adropListEl.appendChild(li);
+        });
+      }
     };
 
     const mergeDetectedAdminTabs = (admMenu) => {
@@ -1837,6 +1973,8 @@
         state = {
           publicMenu: (data.settings?.publicMenu || []).map((x) => ({ ...x })),
           adminMenu: mergeDetectedAdminTabs(data.settings?.adminMenu || []),
+          publicUserMenu: (data.settings?.publicUserMenu || []).map((x) => ({ ...x })),
+          adminUserMenu: (data.settings?.adminUserMenu || []).map((x) => ({ ...x })),
           frontPage: { ...(data.settings?.frontPage || {}) },
         };
         showMsg('');
@@ -1868,6 +2006,27 @@
       render();
     });
 
+    panel.querySelector('.ed-me-addpdrop')?.addEventListener('click', () => {
+      state.publicUserMenu.push({
+        id: `pdrop-${Date.now()}`,
+        label: 'New Link',
+        href: '/wiki',
+        condition: 'all',
+        enabled: true,
+      });
+      render();
+    });
+
+    panel.querySelector('.ed-me-addadrop')?.addEventListener('click', () => {
+      state.adminUserMenu.push({
+        id: `adrop-${Date.now()}`,
+        label: 'New Link',
+        href: '/',
+        enabled: true,
+      });
+      render();
+    });
+
     panel.querySelector('.ed-me-resetfp')?.addEventListener('click', () => {
       if (!cachedMenuDefaults?.frontPage) return;
       state.frontPage = { ...cachedMenuDefaults.frontPage };
@@ -1888,7 +2047,21 @@
         cachedMenuDefaults.adminMenu.map((x) => ({ ...x })),
       );
       render();
-      showMsg('Admin menu reset to defaults (click Save Menus to apply).');
+      showMsg('Admin menu reset to defaults (click Save Settings to apply).');
+    });
+
+    panel.querySelector('.ed-me-resetpdrop')?.addEventListener('click', () => {
+      if (!cachedMenuDefaults?.publicUserMenu) return;
+      state.publicUserMenu = cachedMenuDefaults.publicUserMenu.map((x) => ({ ...x }));
+      render();
+      showMsg('Public dropdown reset to defaults (click Save Settings to apply).');
+    });
+
+    panel.querySelector('.ed-me-resetadrop')?.addEventListener('click', () => {
+      if (!cachedMenuDefaults?.adminUserMenu) return;
+      state.adminUserMenu = cachedMenuDefaults.adminUserMenu.map((x) => ({ ...x }));
+      render();
+      showMsg('Admin dropdown reset to defaults (click Save Settings to apply).');
     });
 
     saveBtn?.addEventListener('click', async () => {
@@ -1909,6 +2082,8 @@
         state = {
           publicMenu: (data.settings.publicMenu || []).map((x) => ({ ...x })),
           adminMenu: mergeDetectedAdminTabs(data.settings.adminMenu || []),
+          publicUserMenu: (data.settings.publicUserMenu || []).map((x) => ({ ...x })),
+          adminUserMenu: (data.settings.adminUserMenu || []).map((x) => ({ ...x })),
           frontPage: { ...(data.settings.frontPage || {}) },
         };
         applyAdminMenuConfig();
