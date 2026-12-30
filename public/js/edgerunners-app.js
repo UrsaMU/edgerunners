@@ -259,14 +259,20 @@
     const mkAv = (name) => {
       const av = mk('span', 'er-cav');
       av.setAttribute('aria-hidden', 'true');
+      const initials = String(name || '??').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'ER';
       const url = avGet(name);
       if (/^(\/|https?:\/\/)/i.test(url)) {
         av.classList.add('has-img');
         const im = document.createElement('img');
         im.src = url; im.alt = ''; im.loading = 'lazy';
+        im.onerror = () => {
+          av.classList.remove('has-img');
+          im.remove();
+          av.append(mk('span', '', initials));
+        };
         av.append(im);
       } else {
-        av.append(mk('span', '', String(name || '??').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'ER'));
+        av.append(mk('span', '', initials));
       }
       return av;
     };
@@ -691,6 +697,11 @@
       ROOM.here = Array.isArray(r.data.people) ? r.data.people : [];
       ROOM.exits = Array.isArray(r.data.exits) ? r.data.exits : [];
       ROOM.here.forEach((p) => { if (p.avatar) avSet(p.name, p.avatar); });
+      if (r.data.avatars && typeof r.data.avatars === 'object') {
+        Object.entries(r.data.avatars).forEach(([nm, av]) => {
+          if (nm && av) avSet(nm, av);
+        });
+      }
       if (r.data.char) {
         Object.assign(chr, r.data.char);
         if (chr.avatar) avSet(meHandle(), chr.avatar);
@@ -1145,7 +1156,9 @@
             const from = String(ui.name || 'Someone');
             const text = String(ui.text || '');
             const kind = String(ui.kind || 'say');
-            if (ui.avatar && !/^\/avatars\/\d+$/.test(ui.avatar)) avSet(from, ui.avatar);
+            if (ui.avatar && !/^\/avatars\//i.test(ui.avatar)) {
+              avSet(from, ui.avatar);
+            }
             const mine = from.toLowerCase() === meHandle().toLowerCase();
             const t = ui.at
               ? new Date(ui.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })

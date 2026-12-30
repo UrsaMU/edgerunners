@@ -470,6 +470,16 @@ export async function edgerunnersApiHandler(
     };
     return json({
       ok: true,
+      avatars: await (async () => {
+        const map: Record<string, string> = {};
+        const allPlayers = await dbojs.query({ flags: /player/i });
+        for (const p of allPlayers) {
+          const av = String(p.data?.avatar || "").trim();
+          const nm = String(p.data?.name || p.id || "").trim();
+          if (av && nm) map[nm.toLowerCase()] = av;
+        }
+        return map;
+      })(),
       room: {
         id: locId,
         name: String(room?.data?.name || `Room #${locId}`),
