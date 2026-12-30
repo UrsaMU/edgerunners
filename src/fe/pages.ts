@@ -1399,12 +1399,22 @@ export async function renderHelpPage(
 
     const sec = String(topic.section || "general").toUpperCase();
     const src = String(topic.source || "command").toUpperCase();
-    const bodyHtml = `<div class="ed-help-meta">
-        <a class="ed-help-back" href="/help">&lsaquo; Help Index</a>
-        <a class="ed-help-pill" href="/help?section=${encodeURIComponent(String(topic.section || "general").toLowerCase())}">${esc(sec)}</a>
-        <span class="ed-help-pill muted">${esc(src)}</span>
-      </div>
-      <pre class="ed-help-pre">${esc(topic.content || "")}</pre>`;
+    const formattedContent = esc(topic.content || "").replace(
+      /^([A-Z][A-Z0-9 /_-]{2,24}:?)$/gm,
+      '<span class="ed-help-h">$1</span>',
+    );
+    const bodyHtml = `<article class="ed-help-article">
+        <div class="ed-help-hud">
+          <a class="ed-help-back" href="/help">&lsaquo; Help Index</a>
+          <div class="ed-help-badges">
+            <a class="ed-help-pill" href="/help?section=${encodeURIComponent(String(topic.section || "general").toLowerCase())}">SEC // ${esc(sec)}</a>
+            <span class="ed-help-pill muted">SRC // ${esc(src)}</span>
+          </div>
+        </div>
+        <div class="ed-help-frame">
+          <pre class="ed-help-pre">${formattedContent}</pre>
+        </div>
+      </article>`;
 
     return htmlRes(
       renderShell({
@@ -1444,31 +1454,19 @@ export async function renderHelpPage(
     ? `HELP // ${esc(activeSec.toUpperCase())} (${filtered.length})`
     : `HELP // COMMAND & SYSTEM INDEX (${filtered.length})`;
 
-  const cardsHtml = filtered.length
+  const tilesHtml = filtered.length
     ? filtered.map((t) => {
-      const firstLine = String(t.content || "")
-        .split("\n")
-        .map((l) => l.trim())
-        .find((l) => l.length > 0) || "";
-      const excerpt = firstLine.length > 110
-        ? `${firstLine.slice(0, 107)}...`
-        : firstLine;
-      return `<a class="dp-card" href="/help/${encodeURIComponent(t.name)}">
-        <div class="dp-card-body">
-          <div class="dp-card-title">${esc(t.name)}</div>
-          ${excerpt ? `<p class="dp-card-excerpt">${esc(excerpt)}</p>` : ""}
-        </div>
-        <div class="dp-card-foot">
-          <span>${esc(String(t.section || "general").toUpperCase())}</span>
-          <em>${esc(String(t.source || "command").toUpperCase())}</em>
-        </div>
+      const secShort = String(t.section || "gen").toUpperCase();
+      return `<a class="ed-help-tile" href="/help/${encodeURIComponent(t.name)}" title="${esc(t.name)} (${esc(secShort)})">
+        <span class="ed-help-tname">${esc(t.name)}</span>
+        <span class="ed-help-tsec">${esc(secShort)}</span>
       </a>`;
     }).join("")
     : `<p>No matching help topics found. <a href="/help">Reset filter</a></p>`;
 
   const bodyHtml = `<div class="dp-section">
     <div class="dp-sec-label">${headerLabel}</div>
-    <div class="dp-cards">${cardsHtml}</div>
+    <div class="ed-help-grid">${tilesHtml}</div>
   </div>`;
 
   return htmlRes(
