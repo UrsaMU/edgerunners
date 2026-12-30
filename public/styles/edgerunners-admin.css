@@ -1070,6 +1070,7 @@ button.danger:hover, .btn-danger:hover {
 
 .ed-dp-catadd {
   display: flex;
+  align-items: stretch;
   gap: 8px;
   margin-bottom: 10px;
 }
@@ -1077,6 +1078,21 @@ button.danger:hover, .btn-danger:hover {
 .ed-dp-catadd input {
   flex: 1 1 auto;
   min-width: 0;
+  height: 40px !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.ed-dp-catadd button {
+  flex: 0 0 auto;
+  height: 40px !important;
+  margin: 0 !important;
+  padding: 0 14px !important;
+  white-space: nowrap !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box !important;
 }
 
 .ed-dp-cats {
