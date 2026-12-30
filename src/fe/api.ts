@@ -427,12 +427,15 @@ export async function edgerunnersApiHandler(
           alias: (parts[1] || parts[0]).trim(),
         });
       } else if (fl.includes("player")) {
-        people.push({
-          id: o.id,
-          name: nm,
-          avatar: String(o.data?.avatar || ""),
-          connected: fl.includes("connected") || o.id === feUser.id,
-        });
+        const isConn = /\bconnected\b/.test(fl) || o.id === feUser.id;
+        if (isConn) {
+          people.push({
+            id: o.id,
+            name: nm,
+            avatar: String(o.data?.avatar || ""),
+            connected: true,
+          });
+        }
       }
     }
     const cpr = feUser.raw.data?.cpr || {};
