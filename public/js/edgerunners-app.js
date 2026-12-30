@@ -977,6 +977,18 @@
         .filter((g) => g && g.equipped && g.name)
         .map((g) => esc(g.name));
 
+      const activeSkills = Object.entries(cpr.skills || {})
+        .map(([k, v]) => ({
+          name: k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+          rank: Number(v || 0),
+        }))
+        .filter((s) => s.rank > 0)
+        .sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
+
+      const skillsHtml = activeSkills.length
+        ? `<div class="er-sh-label">Active Skills</div><div class="er-sh-skills">${activeSkills.map((s) => `<div class="er-sh-st"><span>${esc(s.name)}</span><b>${esc(s.rank)}</b></div>`).join('')}</div>`
+        : '';
+
       const sheetHref = `/characters/${encodeURIComponent(uData?.name || meHandle())}`;
       const wounded = curHp <= Math.floor(maxHp / 2) ? ' (WOUNDED)' : '';
       const html = `
@@ -990,6 +1002,7 @@
             <div class="er-sh-v"><span>EDDIES</span><b>${eb} eb</b></div>
           </div>
           <div class="er-sh-stats">${statCells}</div>
+          ${skillsHtml}
           ${eqGear.length ? `<div class="er-inv-list"><div class="er-inv-row"><b>Equipped</b><span>${eqGear.join(', ')}</span></div></div>` : ''}
           <div class="er-sh-foot"><a class="er-sh-link" href="${sheetHref}">Open Full +sheet &rarr;</a></div>
         </div>
