@@ -255,18 +255,97 @@ const edgerunnersConformatHandler = async (
   }
 
   if (objects.length > 0) {
-    lines.push(divider("Contents", "-", width));
-    for (const s of stackThingsByName(u, actor, objects)) {
-      const disp = s.count > 1 ? `${s.label} ×${s.count}` : s.label;
-      const canEditObj = await u.canEdit(actor, s.rep);
-      const styledDisp = /%c[a-zA-Z]|<#[0-9a-fA-F]{6}>/.test(disp)
-        ? disp
-        : `%ch%cw${disp}%cn`;
-      const nameOut = (canEditObj || canSeeDark(actor))
-        ? `${styledDisp}%cc(#${s.rep.id})%cn`
-        : styledDisp;
-      const sd = getShortDesc(s.rep);
-      lines.push(formatRoomLine(nameOut, "", sd, width));
+    if (target.flags.has("room")) {
+      lines.push(divider("Contents", "-", width));
+      for (const s of stackThingsByName(u, actor, objects)) {
+        const disp = s.count > 1 ? `${s.label} ×${s.count}` : s.label;
+        const canEditObj = await u.canEdit(actor, s.rep);
+        const styledDisp = /%c[a-zA-Z]|<#[0-9a-fA-F]{6}>/.test(disp)
+          ? disp
+          : `%ch%cw${disp}%cn`;
+        const nameOut = (canEditObj || canSeeDark(actor))
+          ? `${styledDisp}%cc(#${s.rep.id})%cn`
+          : styledDisp;
+        const sd = getShortDesc(s.rep);
+        lines.push(formatRoomLine(nameOut, "", sd, width));
+      }
+    } else {
+      const eqWorn: Array<{ name: string; tag: string; sd: string }> = [];
+      const other: IDBObj[] = [];
+      const seen = new Set<string>();
+
+      for (const o of objects) {
+        const disp = u.util.displayName(o, actor) || o.name || "?";
+        const plain = disp.replace(/%c[a-zA-Z]/g, "").trim().toLowerCase();
+        if (plain) seen.add(plain);
+        const kind = String(o.state?.kind || o.state?.type || "").toLowerCase();
+        const isWorn = Boolean(o.state?.worn) || o.flags.has("worn") ||
+          (Boolean(o.state?.equipped) && kind === "armor");
+        const isEquipped = !isWorn &&
+          (Boolean(o.state?.equipped) || o.flags.has("equipped") || o.flags.has("wielded"));
+        if (isWorn || isEquipped) {
+          const canEditObj = await u.canEdit(actor, o);
+          const styled = /%c[a-zA-Z]|<#[0-9a-fA-F]{6}>/.test(disp)
+            ? disp
+            : `%ch%cw${disp}%cn`;
+          const nameOut = (canEditObj || canSeeDark(actor))
+            ? `${styled}%cc(#${o.id})%cn`
+            : styled;
+          eqWorn.push({
+            name: nameOut,
+            tag: isWorn ? "%ch%cyWORN%cn" : "%ch%ccEQUIP%cn",
+            sd: getShortDesc(o),
+          });
+        } else {
+          other.push(o);
+        }
+      }
+
+      const cpr = target.state?.cpr as { gear?: Array<{ name?: string; kind?: string; detail?: string; equipped?: boolean }> } | undefined;
+      const cprGear = Array.isArray(cpr?.gear) ? cpr.gear : [];
+      const extraOther: Array<{ name: string; sd: string }> = [];
+      for (const g of cprGear) {
+        const nm = String(g?.name || "").trim();
+        if (!nm || seen.has(nm.toLowerCase())) continue;
+        seen.add(nm.toLowerCase());
+        const kind = String(g?.kind || "").toLowerCase();
+        if (g?.equipped) {
+          eqWorn.push({
+            name: `%ch%cw${nm}%cn`,
+            tag: kind === "armor" ? "%ch%cyWORN%cn" : "%ch%ccEQUIP%cn",
+            sd: String(g?.detail || ""),
+          });
+        } else {
+          extraOther.push({
+            name: `%ch%cw${nm}%cn`,
+            sd: String(g?.detail || ""),
+          });
+        }
+      }
+
+      if (eqWorn.length > 0) {
+        lines.push(divider("Equipped & Worn", "-", width));
+        for (const item of eqWorn) {
+          lines.push(formatRoomLine(item.name, item.tag, item.sd, width));
+        }
+      }
+      if (other.length > 0 || extraOther.length > 0) {
+        lines.push(divider("Other Items", "-", width));
+        for (const s of stackThingsByName(u, actor, other)) {
+          const disp = s.count > 1 ? `${s.label} ×${s.count}` : s.label;
+          const canEditObj = await u.canEdit(actor, s.rep);
+          const styledDisp = /%c[a-zA-Z]|<#[0-9a-fA-F]{6}>/.test(disp)
+            ? disp
+            : `%ch%cw${disp}%cn`;
+          const nameOut = (canEditObj || canSeeDark(actor))
+            ? `${styledDisp}%cc(#${s.rep.id})%cn`
+            : styledDisp;
+          lines.push(formatRoomLine(nameOut, "", getShortDesc(s.rep), width));
+        }
+        for (const item of extraOther) {
+          lines.push(formatRoomLine(item.name, "", item.sd, width));
+        }
+      }
     }
   }
 
@@ -288,18 +367,50 @@ export function registerLookExtensions(): void {
   registerFooter(cyberFooter);
   registerFormatHandler("CONFORMAT", edgerunnersConformatHandler);
 
-  // Keep room header, exits divider, and footer aligned to looker's screen width when != 78,
-  // and ensure a blank line separates the room description from the first section divider.
+  // Keep header, dividers, and footer aligned to looker's screen width when != 78,
+  // and ensure a blank line separates the description from the first section divider.
   gameHooks.on("look:text", (bag: { actor?: IDBObj; target?: IDBObj; text?: string }) => {
-    if (!bag?.target?.flags?.has("room") || !bag.actor || typeof bag.text !== "string") {
+    if (!bag?.target || !bag.actor || typeof bag.text !== "string") {
       return;
     }
     const width = resolveScreenWidth(bag.actor);
     let txt = bag.text;
+    const isRoom = bag.target.flags?.has("room");
+
+    if (!isRoom && !txt.includes(cyberDivider("Equipped & Worn", "-", width)) && !txt.includes(cyberDivider("Other Items", "-", width))) {
+      const cpr = bag.target.state?.cpr as { gear?: Array<{ name?: string; kind?: string; detail?: string; equipped?: boolean }> } | undefined;
+      const cprGear = Array.isArray(cpr?.gear) ? cpr.gear : [];
+      if (cprGear.length > 0) {
+        const eqLines: string[] = [];
+        const otherLines: string[] = [];
+        for (const g of cprGear) {
+          const nm = String(g?.name || "").trim();
+          if (!nm) continue;
+          const kind = String(g?.kind || "").toLowerCase();
+          if (g?.equipped) {
+            eqLines.push(formatRoomLine(`%ch%cw${nm}%cn`, kind === "armor" ? "%ch%cyWORN%cn" : "%ch%ccEQUIP%cn", String(g?.detail || ""), width));
+          } else {
+            otherLines.push(formatRoomLine(`%ch%cw${nm}%cn`, "", String(g?.detail || ""), width));
+          }
+        }
+        const extra: string[] = [];
+        if (eqLines.length > 0) extra.push(cyberDivider("Equipped & Worn", "-", width), ...eqLines);
+        if (otherLines.length > 0) extra.push(cyberDivider("Other Items", "-", width), ...otherLines);
+        if (extra.length > 0) {
+          const oldFooter = footer("", "=", DEFAULT_WIDTH);
+          if (txt.endsWith(oldFooter)) {
+            txt = txt.slice(0, -oldFooter.length) + "\n" + extra.join("\n") + "\n" + oldFooter;
+          }
+        }
+      }
+    }
+
     if (width !== DEFAULT_WIDTH) {
-      const oldExits = divider("Exits", "-", DEFAULT_WIDTH);
-      if (txt.includes(oldExits)) {
-        txt = txt.replace(oldExits, cyberDivider("Exits", "-", width));
+      if (isRoom) {
+        const oldExits = divider("Exits", "-", DEFAULT_WIDTH);
+        if (txt.includes(oldExits)) {
+          txt = txt.replace(oldExits, cyberDivider("Exits", "-", width));
+        }
       }
       const oldFooter = footer("", "=", DEFAULT_WIDTH);
       if (txt.endsWith(oldFooter)) {
@@ -314,11 +425,14 @@ export function registerLookExtensions(): void {
         }
       }
     }
-    const exitsDiv = cyberDivider("Exits", "-", width);
-    const exIdx = txt.indexOf(exitsDiv);
-    if (exIdx > 0 && !txt.includes(cyberDivider("Players", "-", width)) && !txt.includes(cyberDivider("Contents", "-", width))) {
-      if (txt[exIdx - 1] === "\n" && txt[exIdx - 2] !== "\n") {
-        txt = txt.slice(0, exIdx) + "\n" + txt.slice(exIdx);
+
+    if (isRoom) {
+      const exitsDiv = cyberDivider("Exits", "-", width);
+      const exIdx = txt.indexOf(exitsDiv);
+      if (exIdx > 0 && !txt.includes(cyberDivider("Players", "-", width)) && !txt.includes(cyberDivider("Contents", "-", width))) {
+        if (txt[exIdx - 1] === "\n" && txt[exIdx - 2] !== "\n") {
+          txt = txt.slice(0, exIdx) + "\n" + txt.slice(exIdx);
+        }
       }
     }
     bag.text = txt;
@@ -368,11 +482,6 @@ export function installEdgerunnersLookCommand(): void {
   if (lookInstalled) return;
   lookInstalled = true;
 
-  const cprIdx = cmds.findIndex((c) =>
-    c.name === "look" && c.category === "Cyberpunk RED"
-  );
-  const cprLookExec = cprIdx >= 0 ? cmds[cprIdx].exec : null;
-
   addCmd({
     name: "look",
     pattern: /^(?:look|l)(?:\s+(.*))?$/i,
@@ -380,18 +489,6 @@ export function installEdgerunnersLookCommand(): void {
     category: "Edgerunners",
     help: "look [<target>] -- Look at the current room, a player, or an object.",
     exec: async (u: IUrsamuSDK) => {
-      const arg = (u.cmd.args[0] || "").trim();
-      if (!arg || arg.toLowerCase() === "here") {
-        await execLook(u);
-        return;
-      }
-      if (cprLookExec) {
-        const target = await u.util.target(u.me, arg, true);
-        if (target && target.flags.has("player")) {
-          await cprLookExec(u);
-          return;
-        }
-      }
       await execLook(u);
     },
   });
