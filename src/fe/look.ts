@@ -6,6 +6,7 @@
  *   <charname/moniker (25)> <idle (5)> <shortdesc or +shortdesc to set. (rest, "..." if too long)>
  */
 import {
+  _clearFormatHandlers,
   addCmd,
   applyLayoutFromConfig,
   dbojs,
@@ -277,6 +278,7 @@ export function registerLookExtensions(): void {
   if (registered) return;
   registered = true;
 
+  _clearFormatHandlers();
   applyLayoutFromConfig({});
   registerHeader(cyberHeader);
   registerDivider(cyberDivider);
