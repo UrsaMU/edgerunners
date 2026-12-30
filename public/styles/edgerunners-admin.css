@@ -1098,7 +1098,53 @@ button.danger:hover, .btn-danger:hover {
 .ed-dp-cats {
   display: flex;
   flex-direction: column;
+  gap: 12px;
+}
+
+.ed-dp-catcard {
+  padding: 12px 14px;
+  background: rgba(5, 8, 16, 0.88);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  border-left: 3px solid #fcee0a;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+.ed-dp-catpages {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
+  margin: 10px 0;
+  padding-left: 8px;
+  border-left: 1px dashed rgba(0, 240, 255, 0.22);
+}
+
+.ed-dp-catpage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: rgba(0, 240, 255, 0.04);
+  border: 1px solid rgba(0, 240, 255, 0.14);
+}
+
+.ed-dp-catpage .ed-dp-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ed-dp-cpgrem {
+  padding: 4px 10px !important;
+  font-size: 10px !important;
+}
+
+.ed-dp-empty {
+  margin: 0;
+  font-size: 12px;
+}
+
+.ed-dp-catpick select {
+  width: 100% !important;
+  max-width: none !important;
 }
 
 .ed-dp-catrow {

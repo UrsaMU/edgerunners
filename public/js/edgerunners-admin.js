@@ -254,25 +254,25 @@
       panel.setAttribute('aria-label', 'Data Pool settings');
       panel.innerHTML = `
         <div class="ed-job-head">
-          <h2 class="ed-job-title">Data Pool Settings (Public Pages)</h2>
+          <h2 class="ed-job-title">Data Pool Builder (Public Pages)</h2>
           <button type="button" class="ed-job-close" aria-label="Close Data Pool settings">Close</button>
         </div>
         <form class="ed-job-form">
           <div class="ed-dp-sec-wrap">
-            <div class="ed-dp-subhd">Categories (Order &amp; Names)</div>
+            <div class="ed-dp-subhd">1. Categories</div>
             <div class="ed-dp-catadd">
-              <input type="text" class="ed-dp-newcat" placeholder="New category (e.g. NIGHT CITY, LOCATIONS, RULES)" maxlength="60">
+              <input type="text" class="ed-dp-newcat" placeholder="Type category name (e.g. NIGHT CITY, LOCATIONS, RULES)" maxlength="60">
               <button type="button" class="secondary outline ed-dp-addcat">+ Add Category</button>
             </div>
             <div class="ed-dp-cats"></div>
           </div>
           <div class="ed-dp-sec-wrap">
-            <div class="ed-dp-subhd">Hide Entire Default Sections</div>
-            <div class="ed-dp-sections"></div>
+            <div class="ed-dp-subhd">2. Uncategorized &amp; Hidden Public Pages</div>
+            <div class="ed-dp-pages">Loading Data Pool pages...</div>
           </div>
           <div class="ed-dp-sec-wrap">
-            <div class="ed-dp-subhd">Public Pages (Assign Category &amp; Order)</div>
-            <div class="ed-dp-pages">Loading Data Pool pages...</div>
+            <div class="ed-dp-subhd">Hide Default Folder Sections</div>
+            <div class="ed-dp-sections"></div>
           </div>
           <div class="ed-job-foot">
             <a class="ed-dp-preview" href="/wiki" target="_blank" rel="noopener">Open Data Pool &gt;&gt;</a>
@@ -306,53 +306,90 @@
       return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     }
 
+    function moveInCat(catId, slug, dir) {
+      const idxs = [];
+      dpState.pages.forEach((p, i) => { if (p.catId === catId) idxs.push(i); });
+      const pos = idxs.findIndex((i) => dpState.pages[i].slug === slug);
+      const swapPos = pos + dir;
+      if (pos < 0 || swapPos < 0 || swapPos >= idxs.length) return;
+      const a = idxs[pos], b = idxs[swapPos];
+      [dpState.pages[a], dpState.pages[b]] = [dpState.pages[b], dpState.pages[a]];
+    }
+
     function renderDpEditors() {
       if (catsWrap) {
         catsWrap.innerHTML = '';
         if (!dpState.cats.length) {
-          catsWrap.innerHTML = '<p class="muted">No custom categories yet. Pages group by default folder unless assigned.</p>';
+          catsWrap.innerHTML = '<p class="muted">No custom categories yet. Add one above to organize pages.</p>';
         } else {
           dpState.cats.forEach((cat, idx) => {
-            const row = document.createElement('div');
-            row.className = 'ed-dp-catrow';
-            row.innerHTML = `
-              <div class="ed-dp-move">
-                <button type="button" class="secondary outline" data-cat-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move up">▲</button>
-                <button type="button" class="secondary outline" data-cat-dn="${idx}" ${idx === dpState.cats.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
+            const catPages = dpState.pages.filter((p) => p.catId === cat.id);
+            const available = dpState.pages.filter((p) => p.catId !== cat.id);
+            const card = document.createElement('div');
+            card.className = 'ed-dp-catcard';
+            const rowsHtml = catPages.length
+              ? catPages.map((p, pi) => `
+                <div class="ed-dp-catpage">
+                  <div class="ed-dp-move">
+                    <button type="button" class="secondary outline" data-cpg-up="${escHtml(cat.id)}|${escHtml(p.slug)}" ${pi === 0 ? 'disabled' : ''} title="Move up">▲</button>
+                    <button type="button" class="secondary outline" data-cpg-dn="${escHtml(cat.id)}|${escHtml(p.slug)}" ${pi === catPages.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
+                  </div>
+                  <div class="ed-dp-info">
+                    <strong>${escHtml(p.title)}</strong>
+                    <code>/${escHtml(p.slug)}</code>
+                  </div>
+                  <button type="button" class="secondary outline ed-dp-cpgrem" data-cpg-rem="${escHtml(p.slug)}" title="Remove from this category">Remove</button>
+                </div>
+              `).join('')
+              : '<p class="muted ed-dp-empty">No pages in this category yet.</p>';
+
+            const addOpts = available.length
+              ? `<option value="">+ Add page to ${escHtml(cat.name)}...</option>` +
+                available.map((p) => `<option value="${escHtml(p.slug)}">${escHtml(p.title)} (/${escHtml(p.slug)})</option>`).join('')
+              : `<option value="">All public pages are already in this category</option>`;
+
+            card.innerHTML = `
+              <div class="ed-dp-catrow">
+                <div class="ed-dp-move">
+                  <button type="button" class="secondary outline" data-cat-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move category up">▲</button>
+                  <button type="button" class="secondary outline" data-cat-dn="${idx}" ${idx === dpState.cats.length - 1 ? 'disabled' : ''} title="Move category down">▼</button>
+                </div>
+                <input type="text" class="ed-dp-catname" data-cat-idx="${idx}" value="${escHtml(cat.name)}" maxlength="60">
+                <button type="button" class="danger ed-dp-catdel" data-cat-del="${idx}">Remove Category</button>
               </div>
-              <input type="text" class="ed-dp-catname" data-cat-idx="${idx}" value="${escHtml(cat.name)}" maxlength="60">
-              <button type="button" class="danger ed-dp-catdel" data-cat-del="${idx}">Remove</button>
+              <div class="ed-dp-catpages">${rowsHtml}</div>
+              <div class="ed-dp-catpick">
+                <select class="ed-dp-addpage" data-cat-id="${escHtml(cat.id)}" ${available.length ? '' : 'disabled'}>${addOpts}</select>
+              </div>
             `;
-            catsWrap.appendChild(row);
+            catsWrap.appendChild(card);
           });
         }
       }
 
       if (pagesWrap) {
         pagesWrap.innerHTML = '';
-        if (!dpState.pages.length) {
-          pagesWrap.innerHTML = '<p class="muted">No public wiki pages found.</p>';
+        const rest = dpState.pages.filter((p) => !p.catId || p.catId === '__hide__');
+        if (!rest.length) {
+          pagesWrap.innerHTML = '<p class="muted">Every public page is assigned to a category above.</p>';
         } else {
-          dpState.pages.forEach((p, idx) => {
+          rest.forEach((p) => {
+            const idx = dpState.pages.indexOf(p);
             const row = document.createElement('div');
             row.className = 'ed-dp-row';
             const opts = [
               `<option value=""${p.catId === '' ? ' selected' : ''}>Default (${escHtml(p.section)})</option>`,
               ...dpState.cats.map((c) =>
-                `<option value="${escHtml(c.id)}"${p.catId === c.id ? ' selected' : ''}>${escHtml(c.name)}</option>`
+                `<option value="${escHtml(c.id)}">Add to: ${escHtml(c.name)}</option>`
               ),
               `<option value="__hide__"${p.catId === '__hide__' ? ' selected' : ''}>Hidden from Data Pool</option>`,
             ].join('');
             row.innerHTML = `
-              <div class="ed-dp-move">
-                <button type="button" class="secondary outline" data-pg-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move up">▲</button>
-                <button type="button" class="secondary outline" data-pg-dn="${idx}" ${idx === dpState.pages.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
-              </div>
               <div class="ed-dp-info">
                 <strong>${escHtml(p.title)}</strong>
                 <code>/${escHtml(p.slug)}</code>
               </div>
-              <select class="ed-dp-catsel" data-pg-idx="${idx}" aria-label="Category for ${escHtml(p.title)}">${opts}</select>
+              <select class="ed-dp-catsel" data-pg-idx="${idx}" aria-label="Placement for ${escHtml(p.title)}">${opts}</select>
             `;
             pagesWrap.appendChild(row);
           });
@@ -447,6 +484,28 @@
     });
 
     catsWrap?.addEventListener('click', (e) => {
+      const cUp = e.target.closest('[data-cpg-up]');
+      if (cUp) {
+        const [cid, slug] = cUp.dataset.cpgUp.split('|');
+        moveInCat(cid, slug, -1);
+        renderDpEditors();
+        return;
+      }
+      const cDn = e.target.closest('[data-cpg-dn]');
+      if (cDn) {
+        const [cid, slug] = cDn.dataset.cpgDn.split('|');
+        moveInCat(cid, slug, 1);
+        renderDpEditors();
+        return;
+      }
+      const cRem = e.target.closest('[data-cpg-rem]');
+      if (cRem) {
+        const slug = cRem.dataset.cpgRem;
+        const p = dpState.pages.find((x) => x.slug === slug);
+        if (p) p.catId = '';
+        renderDpEditors();
+        return;
+      }
       const up = e.target.closest('[data-cat-up]');
       if (up) {
         const i = Number(up.dataset.catUp);
@@ -470,6 +529,15 @@
         }
         renderDpEditors();
       }
+    });
+
+    catsWrap?.addEventListener('change', (e) => {
+      const sel = e.target.closest('.ed-dp-addpage');
+      if (!sel || !sel.value) return;
+      const catId = sel.dataset.catId;
+      const p = dpState.pages.find((x) => x.slug === sel.value);
+      if (p && catId) p.catId = catId;
+      renderDpEditors();
     });
 
     catsWrap?.addEventListener('input', (e) => {
@@ -500,6 +568,7 @@
       if (!sel) return;
       const i = Number(sel.dataset.pgIdx);
       if (dpState.pages[i]) dpState.pages[i].catId = sel.value;
+      renderDpEditors();
     });
 
     const setOpen = (open) => {
