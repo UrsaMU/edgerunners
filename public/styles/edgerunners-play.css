@@ -172,6 +172,11 @@ main:has(.jb-gate)::before{content:"";position:fixed;inset:0;background:linear-g
 .er-sh-link{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--c);text-decoration:none;padding:4px 10px;border:1px solid rgba(0,240,255,.45);background:rgba(0,240,255,.08)}
 .er-sh-link:hover{background:rgba(0,240,255,.22);color:#fff}
 @media (max-width:600px){.er-sh-vitals,.er-sh-stats,.er-sh-skills{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pl-pname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-dbref{margin-left:2px;font-weight:400;color:var(--mut);font-size:11px}
+.mc-h{font-weight:700}
+.mc-r{color:#ff2a6d}.mc-g{color:#5dff9a}.mc-y{color:#fcee0a}.mc-b{color:#5da9ff}
+.mc-m{color:#ff6bff}.mc-c{color:#00f0ff}.mc-w{color:#eef6fc}.mc-x{color:#8a9bb0}
 .er-exits{display:flex;flex-wrap:wrap;gap:6px}
 .er-exits button,.pl-exits button{min-height:36px;padding:0 12px;border:0;background:rgba(0,240,255,.1);box-shadow:inset 0 0 0 1px rgba(0,240,255,.5);color:var(--c);font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
 .er-exits button:hover,.pl-exits button:hover{background:rgba(0,240,255,.25);color:#fff}

@@ -51,6 +51,49 @@
     90: '#6f7f94', 91: '#ff5c8d', 92: '#7dffb0', 93: '#fff566',
     94: '#7abaff', 95: '#dba6ff', 96: '#66f6ff', 97: '#ffffff',
   };
+  function mushToHtml(raw) {
+    const tokens = String(raw || '').split(/(%c[a-zA-Z]|<#?[0-9a-fA-F]{6}>|\x1b\[[0-9;]*m)/);
+    let cls = '', hilite = false, out = '';
+    const map = { r: 'r', g: 'g', y: 'y', b: 'b', m: 'm', c: 'c', w: 'w', x: 'x' };
+    for (const tok of tokens) {
+      if (/^%c([a-zA-Z])$/.test(tok)) {
+        const ch = tok[2].toLowerCase();
+        if (ch === 'n') { cls = ''; hilite = false; }
+        else if (ch === 'h') { hilite = true; }
+        else if (map[ch]) { cls = map[ch]; }
+        continue;
+      }
+      if (/^<#[0-9a-fA-F]{6}>$/.test(tok)) {
+        continue;
+      }
+      if (tok.startsWith('\x1b[')) {
+        const code = parseInt(tok.slice(2, -1).split(';').pop() || '0', 10);
+        if (code === 0) { cls = ''; hilite = false; }
+        else if (code === 1) hilite = true;
+        else if (code === 31 || code === 91) cls = 'r';
+        else if (code === 32 || code === 92) cls = 'g';
+        else if (code === 33 || code === 93) cls = 'y';
+        else if (code === 34 || code === 94) cls = 'b';
+        else if (code === 35 || code === 95) cls = 'm';
+        else if (code === 36 || code === 96) cls = 'c';
+        else if (code === 37 || code === 97) cls = 'w';
+        else if (code === 30 || code === 90) cls = 'x';
+        continue;
+      }
+      if (!tok) continue;
+      const safe = esc(tok);
+      if (cls || hilite) {
+        const classes = [];
+        if (cls) classes.push(`mc-${cls}`);
+        if (hilite) classes.push('mc-h');
+        out += `<span class="${classes.join(' ')}">${safe}</span>`;
+      } else {
+        out += safe;
+      }
+    }
+    return out;
+  }
+
   function ansiToHtml(raw) {
     const parts = String(raw || '').split(/(\x1b\[[0-9;]*m)/);
     let color = '', bold = false, out = '';
@@ -592,7 +635,9 @@
           ? ROOM.here.map((p) => {
               const isMe = p.name.toLowerCase() === meLc;
               const av = /^(\/|https?:\/\/)/i.test(p.avatar || '') ? `<img class="av" src="${esc(p.avatar)}" alt="">` : '';
-              return `<li><button type="button" class="pl-pp${isMe ? ' me' : ''}" data-pl-cmd="look ${esc(p.name)}"><b>${av}${esc(p.name)}</b>${p.id ? `<em>#${esc(p.id)}</em>` : ''}</button></li>`;
+              const labelHtml = p.moniker ? mushToHtml(p.moniker) : esc(p.name);
+              const dbrefHtml = p.dbref ? `<span class="pl-dbref">(${esc(p.dbref)})</span>` : '';
+              return `<li><button type="button" class="pl-pp${isMe ? ' me' : ''}" data-pl-cmd="look ${esc(p.name)}"><b>${av}<span class="pl-pname">${labelHtml}${dbrefHtml}</span></b><em>${esc(p.idle || '0s')}</em></button></li>`;
             }).join('')
           : '<li><span class="pl-pnote">Nobody else here.</span></li>';
       }

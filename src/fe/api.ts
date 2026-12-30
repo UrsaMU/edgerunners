@@ -417,7 +417,23 @@ export async function edgerunnersApiHandler(
     const locId = String(feUser.raw.location || "1");
     const room = await dbojs.queryOne({ id: locId });
     const allInRoom = await dbojs.query({ location: locId });
-    const people: { id: string; name: string; avatar: string; connected: boolean }[] = [];
+    const formatIdleShort = (lastCmd: unknown): string => {
+      if (typeof lastCmd !== "number" || Number.isNaN(lastCmd)) return "0s";
+      const diff = Math.max(0, Math.floor((Date.now() - lastCmd) / 1000));
+      if (diff < 60) return `${diff}s`;
+      if (diff < 3600) return `${Math.floor(diff / 60)}m`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
+      return `${Math.floor(diff / 86400)}d`;
+    };
+    const people: {
+      id: string;
+      dbref?: string;
+      name: string;
+      moniker: string;
+      avatar: string;
+      idle: string;
+      connected: boolean;
+    }[] = [];
     const exits: { id: string; name: string; alias: string }[] = [];
     for (const o of allInRoom) {
       const fl = String(o.flags || "").toLowerCase();
@@ -432,10 +448,18 @@ export async function edgerunnersApiHandler(
       } else if (fl.includes("player")) {
         const isConn = /\bconnected\b/.test(fl) || o.id === feUser.id;
         if (isConn) {
+          const attrs = Array.isArray(o.data?.attributes) ? o.data.attributes : [];
+          const monAttr = attrs.find((a: { name?: string }) =>
+            String(a?.name || "").toUpperCase() === "MONIKER"
+          );
+          const moniker = String(o.data?.moniker || monAttr?.value || "").trim();
           people.push({
             id: o.id,
+            ...(feUser.isStaff ? { dbref: `#${o.id}` } : {}),
             name: nm,
+            moniker,
             avatar: String(o.data?.avatar || ""),
+            idle: formatIdleShort(o.data?.lastCommand),
             connected: true,
           });
         }
