@@ -18,6 +18,7 @@ import {
 import { servePublicAsset } from "./static.ts";
 import { registerRollCommands } from "./rolls.ts";
 import { ensureMenuSettingsLoaded } from "./menus.ts";
+import { registerLookExtensions } from "./look.ts";
 
 async function pageHandler(
   req: Request,
@@ -159,6 +160,7 @@ export const edgerunnersFePlugin: IPlugin = {
       registerPluginRoute(r, pageHandler);
     }
     registerRollCommands();
+    registerLookExtensions();
     return true;
   },
   remove: () => {},

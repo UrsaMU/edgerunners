@@ -1,0 +1,18 @@
+import { assertEquals } from "@std/assert";
+import { formatRoomLine, visualLen } from "../src/fe/look.ts";
+
+Deno.test("LOOK-1: formatRoomLine uses 25-char name, 5-char idle, and clips shortdesc with ...", () => {
+  const line = formatRoomLine("Kumakun", "0s", "A cybered-up netrunner leaning against the neon bar.", 78);
+  assertEquals(visualLen(line) <= 78, true);
+  assertEquals(line.endsWith("..."), true);
+  // 1 leading space + 25 name + 1 space + 5 idle + 1 space = 33 prefix chars
+  assertEquals(line.slice(0, 33), " Kumakun                   0s    ");
+});
+
+Deno.test("LOOK-2: formatRoomLine adapts to wider screen widths without truncating", () => {
+  const short = "Leaning against the neon bar watching the rain.";
+  const line = formatRoomLine("%ch%cyKumakun%cn", "%cg12m%cn", short, 100);
+  assertEquals(visualLen(line) <= 100, true);
+  assertEquals(line.includes("..."), false);
+  assertEquals(line.endsWith(short), true);
+});
