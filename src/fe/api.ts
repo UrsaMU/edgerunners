@@ -7,6 +7,12 @@ import {
   loadWikiEntries,
   saveDataPoolSettings,
 } from "./pages.ts";
+import {
+  DEFAULT_ADMIN_MENU,
+  DEFAULT_PUBLIC_MENU,
+  loadMenuSettings,
+  saveMenuSettings,
+} from "./menus.ts";
 
 const PRICE_TO_EB: Record<string, number> = {
   cheap: 10,
@@ -355,6 +361,21 @@ export async function edgerunnersApiHandler(
         hasSheet: feUser.hasSheet,
         hasDeck: feUser.hasDeck,
         cpr: feUser.raw.data?.cpr || null,
+      },
+    });
+  }
+
+  if (method === "GET" && path === "/api/edgerunners/menu-settings") {
+    if (!feUser?.isStaff) {
+      return json({ ok: false, msg: "Staff access required." }, 403);
+    }
+    const settings = await loadMenuSettings();
+    return json({
+      ok: true,
+      settings,
+      defaults: {
+        publicMenu: DEFAULT_PUBLIC_MENU,
+        adminMenu: DEFAULT_ADMIN_MENU,
       },
     });
   }
@@ -862,6 +883,15 @@ export async function edgerunnersApiHandler(
     cpr.deck = deck;
     await dbojs.modify({ id: target.id }, "$set", { "data.cpr": cpr });
     return json({ ok: true, deck, eb: cpr.eb ?? cpr.eddies ?? 0 });
+  }
+
+  // POST /api/edgerunners/menu-settings — staff-only Public & Admin menu settings
+  if (method === "POST" && path === "/api/edgerunners/menu-settings") {
+    if (!feUser.isStaff) {
+      return json({ ok: false, msg: "Staff access required." }, 403);
+    }
+    const settings = await saveMenuSettings(body);
+    return json({ ok: true, settings });
   }
 
   // POST /api/edgerunners/datapool-settings — staff-only Data Pool hub settings

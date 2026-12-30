@@ -1,4 +1,5 @@
 import type { FeUser } from "./auth.ts";
+import { getCachedMenuSettings } from "./menus.ts";
 
 export function esc(s: unknown): string {
   return String(s ?? "")
@@ -26,14 +27,20 @@ export interface ShellOpts {
 export function renderShell(opts: ShellOpts): string {
   const u = opts.user;
   const assets = "/assets";
-  const nav = [
-    { num: "01", label: "Data Pool", href: "/wiki" },
-    { num: "02", label: "Play", href: "/play" },
-    { num: "03", label: "Characters", href: "/characters" },
-    u
-      ? { num: "04", label: "Jack Out", href: "/logout" }
-      : { num: "04", label: "Jack In", href: "/login" },
-  ];
+  const { publicMenu } = getCachedMenuSettings();
+  const canSee = (vis: string) => {
+    if (vis === "authed") return Boolean(u);
+    if (vis === "guest") return !u;
+    if (vis === "staff") return Boolean(u?.isStaff);
+    return true;
+  };
+  const nav = publicMenu
+    .filter((item) => item.enabled && canSee(item.visibility))
+    .map((item, idx) => ({
+      num: String(idx + 1).padStart(2, "0"),
+      label: item.label,
+      href: item.href,
+    }));
 
   const isCurrent = (href: string) =>
     href === "/"
@@ -67,6 +74,23 @@ export function renderShell(opts: ShellOpts): string {
     ? (u.hasSheet ? `/characters/${encodeURIComponent(u.name)}` : "/chargen")
     : "/characters";
 
+  const userLinks: { label: string; href: string; badgeHtml?: string }[] = u
+    ? [
+      { label: "My +sheet", href: sheetHref },
+      ...(!u.approved ? [{ label: "Chargen", href: "/chargen" }] : []),
+      ...(u.approved && u.hasDeck ? [{ label: "Cyberdeck", href: "/deck" }] : []),
+      {
+        label: "Messages",
+        href: "/messages",
+        badgeHtml: ' <span class="ustaff" id="nav-mail-badge" hidden>0</span>',
+      },
+      { label: "Requests", href: "/jobs" },
+      ...(u.isStaff
+        ? [{ label: "Admin", href: "/admin/", badgeHtml: ' <span class="ustaff">STAFF</span>' }]
+        : []),
+    ]
+    : [];
+
   const userMenu = u
     ? `<div class="umenu" id="umenu">
       <button id="ubtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="udrop">
@@ -83,23 +107,12 @@ export function renderShell(opts: ShellOpts): string {
           <span><span class="nm" id="uname2">${esc(u.name)}</span><span class="st">ONLINE</span></span>
         </div>
         <div class="ulist" id="ulist">
-          <a class="ui" role="menuitem" href="/messages"><b>00</b>Messages <span class="ustaff" id="nav-mail-badge" hidden>0</span></a>
-          <a class="ui" role="menuitem" href="${sheetHref}"><b>01</b>My +sheet</a>
           ${
-      !u.approved
-        ? `<a class="ui" role="menuitem" href="/chargen"><b>02</b>Chargen</a>`
-        : ""
-    }
-          ${
-      u.approved && u.hasDeck
-        ? `<a class="ui" role="menuitem" href="/deck"><b>03</b>Cyberdeck</a>`
-        : ""
-    }
-          <a class="ui" role="menuitem" href="/jobs"><b>04</b>Requests</a>
-          ${
-      u.isStaff
-        ? `<a class="ui" role="menuitem" href="/admin/"><b>05</b>Admin <span class="ustaff">STAFF</span></a>`
-        : ""
+      userLinks.map((lnk, idx) =>
+        `<a class="ui" role="menuitem" href="${lnk.href}"><b>${
+          String(idx + 1).padStart(2, "0")
+        }</b>${esc(lnk.label)}${lnk.badgeHtml || ""}</a>`
+      ).join("")
     }
         </div>
         <div class="usep" aria-hidden="true"></div>
@@ -112,16 +125,12 @@ export function renderShell(opts: ShellOpts): string {
     ? `<div class="portlet">
       <h3>${esc(u.name)} // ONLINE</h3>
       <ul>
-        <li><a href="/messages">Messages</a></li>
-        <li><a href="${sheetHref}">My +sheet</a></li>
-        ${!u.approved ? `<li><a href="/chargen">Chargen</a></li>` : ""}
-        ${u.approved && u.hasDeck ? `<li><a href="/deck">Cyberdeck</a></li>` : ""}
-        <li><a href="/jobs">Requests</a></li>
         ${
-      u.isStaff
-        ? `<li><a href="/admin/">Admin (STAFF)</a></li>`
-        : ""
+      userLinks.map((lnk) =>
+        `<li><a href="${lnk.href}">${esc(lnk.label)}${lnk.href === "/admin/" ? " (STAFF)" : ""}</a></li>`
+      ).join("")
     }
+        <li><a href="/logout">Jack Out</a></li>
       </ul>
     </div>`
     : "";

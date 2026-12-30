@@ -17,11 +17,13 @@ import {
 } from "./pages.ts";
 import { servePublicAsset } from "./static.ts";
 import { registerRollCommands } from "./rolls.ts";
+import { ensureMenuSettingsLoaded } from "./menus.ts";
 
 async function pageHandler(
   req: Request,
   userId: string | null,
 ): Promise<Response> {
+  await ensureMenuSettingsLoaded();
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
 
@@ -111,8 +113,8 @@ async function themedAdminHandler(
     const html = await res.text();
     const inject =
       '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">' +
-      '<link rel="stylesheet" href="/styles/edgerunners-admin.css?v=30">' +
-      '<script src="/js/edgerunners-admin.js?v=30" defer></script>';
+      '<link rel="stylesheet" href="/styles/edgerunners-admin.css?v=31">' +
+      '<script src="/js/edgerunners-admin.js?v=31" defer></script>';
     const patched = html.includes("</head>")
       ? html.replace("</head>", `${inject}\n</head>`)
       : `${inject}\n${html}`;

@@ -46,9 +46,13 @@
       </div>
       <div class="ed-adm-ulist">
         <a class="ed-adm-ui" role="menuitem" href="/"><b>01</b>Public Home</a>
-        <a class="ed-adm-ui" role="menuitem" href="/play"><b>02</b>Play Grid</a>
-        <a class="ed-adm-ui" role="menuitem" href="/characters/${encodeURIComponent(name)}"><b>03</b>My +sheet</a>
-        <a class="ed-adm-ui" role="menuitem" href="/messages"><b>04</b>Messages</a>
+        <a class="ed-adm-ui" role="menuitem" href="/wiki"><b>02</b>Data Pool</a>
+        <a class="ed-adm-ui" role="menuitem" href="/play"><b>03</b>Play Grid</a>
+        <a class="ed-adm-ui" role="menuitem" href="/characters"><b>04</b>Characters</a>
+        <a class="ed-adm-ui" role="menuitem" href="/characters/${encodeURIComponent(name)}"><b>05</b>My +sheet</a>
+        <a class="ed-adm-ui" role="menuitem" href="/messages"><b>06</b>Messages</a>
+        <a class="ed-adm-ui" role="menuitem" href="/jobs"><b>07</b>Requests</a>
+        <a class="ed-adm-ui" role="menuitem" href="/admin/settings"><b>08</b>Menu Settings</a>
       </div>
       <div class="ed-adm-usep" aria-hidden="true"></div>
       <button type="button" class="ed-adm-ujack" role="menuitem">JACK OUT</button>
@@ -1418,8 +1422,399 @@
     });
   }
 
+  let cachedMenuSettings = null;
+  let cachedMenuDefaults = null;
+  let menuFetchStarted = false;
+
+  function adminHrefToId(href) {
+    const clean = String(href || '').split('?')[0].split('#')[0].replace(/\/+$/, '');
+    if (clean === '/admin' || clean === '') return 'dashboard';
+    if (!clean.startsWith('/admin/')) return '';
+    const rest = clean.slice('/admin/'.length);
+    if (!rest) return 'dashboard';
+    if (rest.startsWith('p/')) return rest.slice(2).split('/')[0];
+    return rest.split('/')[0];
+  }
+
+  function applyAdminMenuConfig() {
+    if (!cachedMenuSettings || !Array.isArray(cachedMenuSettings.adminMenu)) return;
+    const list = cachedMenuSettings.adminMenu;
+    const byId = new Map();
+    list.forEach((item, idx) => byId.set(item.id, { item, idx }));
+
+    const topNav = document.querySelector('.top-primary');
+    const sideNav = document.querySelector('.side-nav-list[aria-label="Primary sections"]');
+
+    if (topNav) {
+      topNav.querySelectorAll('.ed-adm-custom-nav').forEach((el) => el.remove());
+      const tabs = Array.from(topNav.children).filter((el) => el.tagName === 'A');
+      tabs.forEach((tab) => {
+        const id = adminHrefToId(tab.getAttribute('href'));
+        const entry = byId.get(id);
+        if (!entry) {
+          tab.style.order = String(900);
+          return;
+        }
+        tab.style.order = String(entry.idx + 1);
+        tab.style.display = (entry.item.enabled === false && id !== 'settings') ? 'none' : '';
+        const lbl = tab.querySelector('.top-tab-label');
+        if (lbl && entry.item.label) lbl.textContent = entry.item.label;
+      });
+      list.forEach((item, idx) => {
+        if (!item.href || item.enabled === false) return;
+        const a = document.createElement('a');
+        a.className = 'top-tab ed-adm-custom-nav';
+        a.href = item.href;
+        a.style.order = String(idx + 1);
+        const span = document.createElement('span');
+        span.className = 'top-tab-label';
+        span.textContent = item.label;
+        a.appendChild(span);
+        topNav.appendChild(a);
+      });
+    }
+
+    if (sideNav) {
+      sideNav.querySelectorAll('.ed-adm-custom-nav').forEach((el) => el.remove());
+      const items = Array.from(sideNav.children).filter((el) => el.tagName === 'LI');
+      items.forEach((li) => {
+        const a = li.querySelector('a');
+        const id = adminHrefToId(a?.getAttribute('href'));
+        const entry = byId.get(id);
+        if (!entry) {
+          li.style.order = String(900);
+          return;
+        }
+        li.style.order = String(entry.idx + 1);
+        li.style.display = (entry.item.enabled === false && id !== 'settings') ? 'none' : '';
+        const title = li.querySelector('.side-nav-title');
+        if (title && entry.item.label) title.textContent = entry.item.label;
+      });
+      list.forEach((item, idx) => {
+        if (!item.href || item.enabled === false) return;
+        const li = document.createElement('li');
+        li.className = 'ed-adm-custom-nav';
+        li.style.order = String(idx + 1);
+        const a = document.createElement('a');
+        a.className = 'side-nav-item';
+        a.href = item.href;
+        const text = document.createElement('span');
+        text.className = 'side-nav-text';
+        const title = document.createElement('span');
+        title.className = 'side-nav-title';
+        title.textContent = item.label;
+        text.appendChild(title);
+        a.appendChild(text);
+        li.appendChild(a);
+        sideNav.appendChild(li);
+      });
+    }
+  }
+
+  async function ensureAdminMenuLoaded() {
+    if (cachedMenuSettings) {
+      applyAdminMenuConfig();
+      return;
+    }
+    if (menuFetchStarted) return;
+    menuFetchStarted = true;
+    try {
+      const headers = {};
+      const token = getAdminToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch('/api/edgerunners/menu-settings', { headers });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok && data.settings) {
+        cachedMenuSettings = data.settings;
+        cachedMenuDefaults = data.defaults || null;
+        applyAdminMenuConfig();
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  function mountMenuSettingsUI() {
+    if (!(location.pathname || '').startsWith('/admin/settings')) return;
+    const host =
+      document.getElementById('main-settings') ||
+      document.getElementById('main-pane');
+    if (!host) return;
+    let panel = document.getElementById('ed-menu-editor');
+    if (panel) return;
+
+    panel = document.createElement('section');
+    panel.id = 'ed-menu-editor';
+    panel.className = 'ed-menu-panel';
+    panel.innerHTML = `
+      <div class="ed-dp-head">
+        <div>
+          <h3>// MENU EDITOR (PUBLIC &amp; ADMIN)</h3>
+          <p class="muted">Reorder, rename, show/hide, or add links to the public header menu and admin navigation.</p>
+        </div>
+        <div class="ed-menu-hacts">
+          <button type="button" class="primary ed-me-save">Save Menus</button>
+        </div>
+      </div>
+      <p class="ed-wm-msg ed-me-msg" hidden></p>
+      <div class="ed-me-cols">
+        <div class="ed-me-col">
+          <div class="ed-me-subhead">
+            <span>PUBLIC MENU (HEADER &amp; DRAWER)</span>
+            <div class="ed-me-subacts">
+              <button type="button" class="secondary outline ed-me-addpub">+ Add Link</button>
+              <button type="button" class="secondary outline ed-me-resetpub">Reset</button>
+            </div>
+          </div>
+          <ul class="ed-me-list ed-me-publist"></ul>
+        </div>
+        <div class="ed-me-col">
+          <div class="ed-me-subhead">
+            <span>ADMIN MENU (TABS &amp; SIDEBAR)</span>
+            <div class="ed-me-subacts">
+              <button type="button" class="secondary outline ed-me-addadm">+ Add Link</button>
+              <button type="button" class="secondary outline ed-me-resetadm">Reset</button>
+            </div>
+          </div>
+          <ul class="ed-me-list ed-me-admlist"></ul>
+        </div>
+      </div>
+    `;
+    host.appendChild(panel);
+
+    const msgEl = panel.querySelector('.ed-me-msg');
+    const pubListEl = panel.querySelector('.ed-me-publist');
+    const admListEl = panel.querySelector('.ed-me-admlist');
+    const saveBtn = panel.querySelector('.ed-me-save');
+
+    let state = { publicMenu: [], adminMenu: [] };
+
+    const showMsg = (txt, isErr = false) => {
+      if (!msgEl) return;
+      msgEl.textContent = txt;
+      msgEl.dataset.kind = isErr ? 'err' : 'ok';
+      msgEl.hidden = !txt;
+    };
+
+    const moveItem = (arr, idx, dir) => {
+      const next = idx + dir;
+      if (next < 0 || next >= arr.length) return;
+      const [moved] = arr.splice(idx, 1);
+      arr.splice(next, 0, moved);
+    };
+
+    const render = () => {
+      if (pubListEl) {
+        pubListEl.innerHTML = '';
+        state.publicMenu.forEach((item, idx) => {
+          const li = document.createElement('li');
+          li.className = 'ed-me-row';
+          li.innerHTML = `
+            <div class="ed-dp-move">
+              <button type="button" class="secondary outline ed-me-up" title="Move up"${idx === 0 ? ' disabled' : ''}>▲</button>
+              <button type="button" class="secondary outline ed-me-dn" title="Move down"${idx === state.publicMenu.length - 1 ? ' disabled' : ''}>▼</button>
+            </div>
+            <label class="ed-me-chk" title="Show in menu">
+              <input type="checkbox" class="ed-me-en"${item.enabled !== false ? ' checked' : ''}>
+            </label>
+            <input type="text" class="ed-me-lbl" placeholder="Label" value="${escHtml(item.label || '')}">
+            <input type="text" class="ed-me-href" placeholder="/path or https://..." value="${escHtml(item.href || '')}">
+            <select class="ed-me-vis" aria-label="Visibility">
+              <option value="all"${item.visibility === 'all' ? ' selected' : ''}>Everyone</option>
+              <option value="authed"${item.visibility === 'authed' ? ' selected' : ''}>Logged-in</option>
+              <option value="guest"${item.visibility === 'guest' ? ' selected' : ''}>Guests only</option>
+              <option value="staff"${item.visibility === 'staff' ? ' selected' : ''}>Staff only</option>
+            </select>
+            <button type="button" class="danger outline ed-me-del" title="Remove link">✕</button>
+          `;
+          li.querySelector('.ed-me-up')?.addEventListener('click', () => {
+            moveItem(state.publicMenu, idx, -1);
+            render();
+          });
+          li.querySelector('.ed-me-dn')?.addEventListener('click', () => {
+            moveItem(state.publicMenu, idx, 1);
+            render();
+          });
+          li.querySelector('.ed-me-en')?.addEventListener('change', (e) => {
+            item.enabled = e.target.checked;
+          });
+          li.querySelector('.ed-me-lbl')?.addEventListener('input', (e) => {
+            item.label = e.target.value;
+          });
+          li.querySelector('.ed-me-href')?.addEventListener('input', (e) => {
+            item.href = e.target.value;
+          });
+          li.querySelector('.ed-me-vis')?.addEventListener('change', (e) => {
+            item.visibility = e.target.value;
+          });
+          li.querySelector('.ed-me-del')?.addEventListener('click', () => {
+            state.publicMenu.splice(idx, 1);
+            render();
+          });
+          pubListEl.appendChild(li);
+        });
+      }
+
+      if (admListEl) {
+        admListEl.innerHTML = '';
+        state.adminMenu.forEach((item, idx) => {
+          const isCustom = Boolean(item.href);
+          const isSettings = item.id === 'settings';
+          const li = document.createElement('li');
+          li.className = 'ed-me-row';
+          li.innerHTML = `
+            <div class="ed-dp-move">
+              <button type="button" class="secondary outline ed-me-up" title="Move up"${idx === 0 ? ' disabled' : ''}>▲</button>
+              <button type="button" class="secondary outline ed-me-dn" title="Move down"${idx === state.adminMenu.length - 1 ? ' disabled' : ''}>▼</button>
+            </div>
+            <label class="ed-me-chk" title="${isSettings ? 'Settings stays visible' : 'Show in admin nav'}">
+              <input type="checkbox" class="ed-me-en"${item.enabled !== false ? ' checked' : ''}${isSettings ? ' disabled' : ''}>
+            </label>
+            <input type="text" class="ed-me-lbl" placeholder="Label" value="${escHtml(item.label || '')}">
+            ${
+              isCustom
+                ? `<input type="text" class="ed-me-href" placeholder="/path or https://..." value="${escHtml(item.href || '')}">`
+                : `<code class="ed-me-id">${escHtml(item.id)}</code>`
+            }
+            ${
+              isCustom
+                ? '<button type="button" class="danger outline ed-me-del" title="Remove link">✕</button>'
+                : '<span class="ed-me-spacer"></span>'
+            }
+          `;
+          li.querySelector('.ed-me-up')?.addEventListener('click', () => {
+            moveItem(state.adminMenu, idx, -1);
+            render();
+          });
+          li.querySelector('.ed-me-dn')?.addEventListener('click', () => {
+            moveItem(state.adminMenu, idx, 1);
+            render();
+          });
+          li.querySelector('.ed-me-en')?.addEventListener('change', (e) => {
+            item.enabled = e.target.checked;
+          });
+          li.querySelector('.ed-me-lbl')?.addEventListener('input', (e) => {
+            item.label = e.target.value;
+          });
+          li.querySelector('.ed-me-href')?.addEventListener('input', (e) => {
+            item.href = e.target.value;
+          });
+          li.querySelector('.ed-me-del')?.addEventListener('click', () => {
+            state.adminMenu.splice(idx, 1);
+            render();
+          });
+          admListEl.appendChild(li);
+        });
+      }
+    };
+
+    const mergeDetectedAdminTabs = (admMenu) => {
+      const seen = new Set(admMenu.map((x) => x.id));
+      const out = admMenu.map((x) => ({ ...x }));
+      document.querySelectorAll('.top-primary > a:not(.ed-adm-custom-nav)').forEach((a) => {
+        const id = adminHrefToId(a.getAttribute('href'));
+        const lbl = (a.querySelector('.top-tab-label')?.textContent || id || '').trim();
+        if (id && !seen.has(id)) {
+          seen.add(id);
+          out.push({ id, label: lbl || id, enabled: true });
+        }
+      });
+      return out;
+    };
+
+    (async () => {
+      showMsg('Loading menu settings...');
+      try {
+        const headers = {};
+        const token = getAdminToken();
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch('/api/edgerunners/menu-settings', { headers });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
+        cachedMenuSettings = data.settings;
+        cachedMenuDefaults = data.defaults || null;
+        state = {
+          publicMenu: (data.settings?.publicMenu || []).map((x) => ({ ...x })),
+          adminMenu: mergeDetectedAdminTabs(data.settings?.adminMenu || []),
+        };
+        showMsg('');
+        render();
+      } catch (err) {
+        showMsg(err instanceof Error ? err.message : 'Failed to load menus.', true);
+      }
+    })();
+
+    panel.querySelector('.ed-me-addpub')?.addEventListener('click', () => {
+      state.publicMenu.push({
+        id: `pub-${Date.now()}`,
+        label: 'New Link',
+        href: '/wiki',
+        visibility: 'all',
+        enabled: true,
+      });
+      render();
+    });
+
+    panel.querySelector('.ed-me-addadm')?.addEventListener('click', () => {
+      state.adminMenu.push({
+        id: `adm-${Date.now()}`,
+        label: 'Custom Link',
+        href: '/wiki',
+        enabled: true,
+      });
+      render();
+    });
+
+    panel.querySelector('.ed-me-resetpub')?.addEventListener('click', () => {
+      if (!cachedMenuDefaults?.publicMenu) return;
+      state.publicMenu = cachedMenuDefaults.publicMenu.map((x) => ({ ...x }));
+      render();
+      showMsg('Public menu reset to defaults (click Save Menus to apply).');
+    });
+
+    panel.querySelector('.ed-me-resetadm')?.addEventListener('click', () => {
+      if (!cachedMenuDefaults?.adminMenu) return;
+      state.adminMenu = mergeDetectedAdminTabs(
+        cachedMenuDefaults.adminMenu.map((x) => ({ ...x })),
+      );
+      render();
+      showMsg('Admin menu reset to defaults (click Save Menus to apply).');
+    });
+
+    saveBtn?.addEventListener('click', async () => {
+      saveBtn.disabled = true;
+      showMsg('Saving menus...');
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        const token = getAdminToken();
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch('/api/edgerunners/menu-settings', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(state),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
+        cachedMenuSettings = data.settings;
+        state = {
+          publicMenu: (data.settings.publicMenu || []).map((x) => ({ ...x })),
+          adminMenu: mergeDetectedAdminTabs(data.settings.adminMenu || []),
+        };
+        applyAdminMenuConfig();
+        render();
+        showMsg('Menus saved and applied.');
+      } catch (err) {
+        showMsg(err instanceof Error ? err.message : 'Save failed.', true);
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+  }
+
   function syncAdminEnhancements() {
     mountUserMenu();
+    ensureAdminMenuLoaded();
+    mountMenuSettingsUI();
     mountNewJobUI();
     mountDiscardJobUI();
     mountWikiCreatePreviewUI();
