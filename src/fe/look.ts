@@ -9,8 +9,10 @@ import {
   _clearFormatHandlers,
   addCmd,
   applyLayoutFromConfig,
+  cmds,
   dbojs,
   divider,
+  execLook,
   footer,
   gameHooks,
   header,
@@ -342,4 +344,52 @@ export function registerLookExtensions(): void {
       u.send(`Short description set to: ${next}`);
     },
   });
+}
+
+let lookInstalled = false;
+
+/**
+ * Install Edgerunners' `look` command at index 0 of `cmds` (after plugins like
+ * `@ursamu/cyberpunk-plugin` load) so telnet room looks use `execLook` with our
+ * cyberpunk `CONFORMAT` + `header`/`divider`/`footer`, while player looks in
+ * telnet still use the CPR player look.
+ */
+export function installEdgerunnersLookCommand(): void {
+  if (lookInstalled) return;
+  lookInstalled = true;
+
+  const cprIdx = cmds.findIndex((c) =>
+    c.name === "look" && c.category === "Cyberpunk RED"
+  );
+  const cprLookExec = cprIdx >= 0 ? cmds[cprIdx].exec : null;
+
+  addCmd({
+    name: "look",
+    pattern: /^(?:look|l)(?:\s+(.*))?$/i,
+    lock: "connected",
+    category: "Edgerunners",
+    help: "look [<target>] -- Look at the current room, a player, or an object.",
+    exec: async (u: IUrsamuSDK) => {
+      const arg = (u.cmd.args[0] || "").trim();
+      if (!arg || arg.toLowerCase() === "here") {
+        await execLook(u);
+        return;
+      }
+      if (cprLookExec) {
+        const target = await u.util.target(u.me, arg, true);
+        if (target && target.flags.has("player")) {
+          await cprLookExec(u);
+          return;
+        }
+      }
+      await execLook(u);
+    },
+  });
+
+  const edIdx = cmds.findIndex((c) =>
+    c.name === "look" && c.category === "Edgerunners"
+  );
+  if (edIdx > 0) {
+    cmds.unshift(...cmds.splice(edIdx, 1));
+  }
 }
