@@ -501,6 +501,80 @@ export async function edgerunnersApiHandler(
     return json({ ok: false, msg: "Authentication required." }, 401);
   }
 
+  // GET /api/edgerunners/look?target=<name> — player look card data
+  if (method === "GET" && path === "/api/edgerunners/look") {
+    const rawTarget = (url.searchParams.get("target") || "").trim();
+    if (!rawTarget) return json({ ok: true, found: false });
+    const q = rawTarget.toLowerCase();
+    const locId = String(feUser.raw.location || "1");
+    const allInRoom = await dbojs.query({ location: locId });
+    const playersInRoom = allInRoom.filter((o) =>
+      String(o.flags || "").toLowerCase().includes("player")
+    );
+    let target = (q === "me" || q === "self")
+      ? feUser.raw
+      : playersInRoom.find((p) =>
+        String(p.data?.name || p.id).toLowerCase() === q
+      );
+    if (!target) {
+      target = playersInRoom.find((p) =>
+        String(p.data?.name || p.id).toLowerCase().startsWith(q)
+      );
+    }
+    if (!target) return json({ ok: true, found: false });
+
+    const invObjs = await dbojs.query({ location: String(target.id) });
+    const worn: string[] = [];
+    const equipped: string[] = [];
+    const carried: string[] = [];
+    const seen = new Set<string>();
+
+    for (const item of invObjs) {
+      const fl = String(item.flags || "").toLowerCase();
+      if (fl.includes("player") || fl.includes("exit")) continue;
+      const nm = String(item.data?.name || item.id).trim();
+      if (!nm) continue;
+      const key = nm.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const kind = String(item.data?.kind || item.data?.type || "").toLowerCase();
+      const isWorn = Boolean(item.data?.worn) || fl.includes("worn") ||
+        (Boolean(item.data?.equipped) && kind === "armor");
+      const isEquipped = !isWorn && (Boolean(item.data?.equipped) || fl.includes("equipped") || fl.includes("wielded"));
+      if (isWorn) worn.push(nm);
+      else if (isEquipped) equipped.push(nm);
+      else carried.push(nm);
+    }
+
+    const cprGear = Array.isArray(target.data?.cpr?.gear) ? target.data.cpr.gear : [];
+    for (const g of cprGear) {
+      const nm = String(g?.name || "").trim();
+      if (!nm) continue;
+      const key = nm.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const kind = String(g?.kind || "").toLowerCase();
+      if (g?.equipped && kind === "armor") worn.push(nm);
+      else if (g?.equipped) equipped.push(nm);
+      else carried.push(nm);
+    }
+
+    return json({
+      ok: true,
+      found: true,
+      player: {
+        id: String(target.id),
+        name: String(target.data?.name || target.id),
+        role: String(target.data?.cpr?.role || "Edgerunner"),
+        avatar: String(target.data?.avatar || ""),
+        description: String(target.data?.description || "").trim(),
+        worn,
+        equipped,
+        carried,
+      },
+    });
+  }
+
   // DELETE /api/edgerunners/jobs/:id — staff-only job deletion
   if (method === "DELETE" && path.startsWith("/api/edgerunners/jobs/")) {
     if (!feUser.isStaff) {

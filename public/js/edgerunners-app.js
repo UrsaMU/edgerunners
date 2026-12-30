@@ -368,6 +368,7 @@
         pb.append(...el.childNodes);
         el.append(mkAv(mine ? meHandle() : from), pb);
       } else if (el.matches('.er-room')) {
+        const isPlayer = el.classList.contains('er-player-card');
         const h = mk('div', 'er-rh');
         h.append(mk('b', '', d.name || 'Somewhere'));
         if (d.area) h.append(mk('span', '', d.area));
@@ -375,8 +376,11 @@
         const imgUrl = d.img || '';
         if (/^(\/|https?:\/\/)/i.test(imgUrl)) {
           const fig = mk('figure', 'er-rimg'), im = document.createElement('img');
-          im.src = imgUrl; im.alt = d.name || 'Location'; im.loading = 'lazy';
-          fig.append(im, mk('span', 'er-cam', 'CAM ' + String((d.name || '').length % 9 + 1).padStart(2, '0') + ' \u25CF LIVE'));
+          im.src = imgUrl; im.alt = d.name || (isPlayer ? 'Runner' : 'Location'); im.loading = 'lazy';
+          const badge = isPlayer
+            ? 'SCAN // RUNNER'
+            : ('CAM ' + String((d.name || '').length % 9 + 1).padStart(2, '0') + ' \u25CF LIVE');
+          fig.append(im, mk('span', 'er-cam', badge));
           el.prepend(fig);
           el.classList.add('has-img');
         }
@@ -910,7 +914,42 @@
     const wsPort = Number(pv.dataset.wsPort || 4202);
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const sock = new WebSocket(`${proto}//${location.hostname}:${wsPort}/`);
+    const renderPlayerLook = (p) => {
+      const desc = (p.description || '').trim();
+      const paras = desc
+        ? desc.split(/\n{2,}/).map((para) => `<p>${esc(para.trim())}</p>`).join('')
+        : '<p>You see nothing special.</p>';
+      const rows = [];
+      if (Array.isArray(p.worn) && p.worn.length) {
+        rows.push(`<div class="er-inv-row"><b>Worn</b><span>${p.worn.map(esc).join(', ')}</span></div>`);
+      }
+      if (Array.isArray(p.equipped) && p.equipped.length) {
+        rows.push(`<div class="er-inv-row"><b>Equipped</b><span>${p.equipped.map(esc).join(', ')}</span></div>`);
+      }
+      if (Array.isArray(p.carried) && p.carried.length) {
+        rows.push(`<div class="er-inv-row"><b>Carried</b><span>${p.carried.map(esc).join(', ')}</span></div>`);
+      }
+      const invHtml = rows.length ? `<div class="er-inv-list">${rows.join('')}</div>` : '';
+      const imgAttr = /^(\/|https?:\/\/)/i.test(p.avatar || '') ? ` data-img="${esc(p.avatar)}"` : '';
+      plPush('room', `<div class="er-room er-player-card" data-name="${esc(p.name)}" data-area="${esc(p.role || 'Edgerunner')}"${imgAttr}>${paras}${invHtml}</div>`);
+    };
+
     const sendCmd = (cmd) => {
+      const trimmed = String(cmd || '').trim();
+      const lookM = /^(?:l|look)\s+([^=]+)$/i.exec(trimmed);
+      if (lookM && !lookM[1].includes('/')) {
+        api('/api/edgerunners/look?target=' + encodeURIComponent(lookM[1].trim())).then((r) => {
+          if (r.ok && r.data?.found && r.data.player) {
+            renderPlayerLook(r.data.player);
+          } else if (sock.readyState === 1) {
+            sock.send(JSON.stringify({ msg: cmd }));
+            setTimeout(syncRoom, 350);
+          } else {
+            toast('WebSocket offline — reconnecting...');
+          }
+        });
+        return;
+      }
       if (sock.readyState === 1) {
         sock.send(JSON.stringify({ msg: cmd }));
         setTimeout(syncRoom, 350);
