@@ -1149,13 +1149,28 @@ button.danger:hover, .btn-danger:hover {
 
 .ed-dp-catrow {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
 }
 
 .ed-dp-catrow input {
   flex: 1 1 auto;
   min-width: 0;
+  height: 38px !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.ed-dp-catrow .ed-dp-move button,
+.ed-dp-catdel {
+  height: 38px !important;
+  margin: 0 !important;
+  padding: 0 12px !important;
+  white-space: nowrap !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box !important;
 }
 
 .ed-dp-move {
