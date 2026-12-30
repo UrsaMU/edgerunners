@@ -919,7 +919,14 @@
 
     const wsPort = Number(pv.dataset.wsPort || 4202);
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const sock = new WebSocket(`${proto}//${location.hostname}:${wsPort}/`);
+    const wsUrl = `${proto}//${location.hostname}:${wsPort}/`;
+    let sock = null;
+    let reconnectTimer = 0;
+    let reconnectAttempts = 0;
+    let reconnecting = false;
+    let hasConnectedOnce = false;
+    let unloading = false;
+    addEventListener('pagehide', () => { unloading = true; clearTimeout(reconnectTimer); });
     const renderPlayerLook = (p) => {
       const desc = (p.description || '').trim();
       const paras = desc
@@ -1027,76 +1034,116 @@
         api('/api/edgerunners/look?target=' + encodeURIComponent(lookM[1].trim())).then((r) => {
           if (r.ok && r.data?.found && r.data.player) {
             renderPlayerLook(r.data.player);
-          } else if (sock.readyState === 1) {
+          } else if (sock && sock.readyState === 1) {
             sock.send(JSON.stringify({ msg: cmd }));
             setTimeout(syncRoom, 350);
           } else {
             toast('WebSocket offline — reconnecting...');
+            if (!sock || sock.readyState > 1) connectWs();
           }
         });
         return;
       }
-      if (sock.readyState === 1) {
+      if (sock && sock.readyState === 1) {
         sock.send(JSON.stringify({ msg: cmd }));
         setTimeout(syncRoom, 350);
       } else {
         toast('WebSocket offline — reconnecting...');
+        if (!sock || sock.readyState > 1) connectWs();
       }
     };
 
-    sock.onopen = () => {
-      PL.live = true;
-      renderLocCard();
-      const tok = getToken();
-      if (tok) sock.send(JSON.stringify({ type: 'auth', token: tok }));
-      plPush('room', `<div class="er-sys ok" data-tag="UPLINK">NEURAL LINK ONLINE // @${esc(meHandle())} · NIGHT CITY GRID</div>`);
-      setTimeout(() => {
-        if (sock.readyState === 1) {
-          syncRoom().then(() => {
-            if (sock.readyState === 1) sock.send(JSON.stringify({ msg: 'look' }));
-          });
-        }
-      }, 250);
-    };
-    sock.onmessage = (ev) => {
-      let msg = ev.data;
-      try {
-        const j = JSON.parse(ev.data);
-        const ui = j?.data?.ui;
-        if (ui && ui.type === 'chat') {
-          const from = String(ui.name || 'Someone');
-          const text = String(ui.text || '');
-          const kind = String(ui.kind || 'say');
-          if (ui.avatar) avSet(from, ui.avatar);
-          const mine = from.toLowerCase() === meHandle().toLowerCase();
-          const t = ui.at
-            ? new Date(ui.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-            : nowHM();
-          if (kind === 'say') {
-            plPush('room', `<div class="er-say${mine ? ' mine' : ''}" data-from="${esc(from)}" data-time="${t}">${esc(text)}</div>`);
-          } else {
-            const full = kind === 'semi' ? `${from}${text}` : `${from} ${text}`;
-            plPush('room', `<div class="er-pose${mine ? ' mine' : ''}" data-from="${esc(from)}">${esc(full)}</div>`);
+    const connectWs = () => {
+      if (unloading) return;
+      if (sock && (sock.readyState === 0 || sock.readyState === 1)) return;
+      clearTimeout(reconnectTimer);
+      const ws = new WebSocket(wsUrl);
+      sock = ws;
+
+      ws.onopen = () => {
+        if (sock !== ws) return;
+        const wasFirst = !hasConnectedOnce;
+        hasConnectedOnce = true;
+        reconnectAttempts = 0;
+        reconnecting = false;
+        PL.live = true;
+        renderLocCard();
+        const tok = getToken();
+        if (tok) ws.send(JSON.stringify({ type: 'auth', token: tok }));
+        plPush('room', `<div class="er-sys ok" data-tag="UPLINK">NEURAL LINK ONLINE // @${esc(meHandle())} · NIGHT CITY GRID</div>`);
+        setTimeout(() => {
+          if (sock === ws && ws.readyState === 1) {
+            syncRoom().then(() => {
+              if (wasFirst && sock === ws && ws.readyState === 1) {
+                ws.send(JSON.stringify({ msg: 'look' }));
+              }
+            });
           }
-          return;
+        }, 250);
+      };
+
+      ws.onmessage = (ev) => {
+        if (sock !== ws) return;
+        let msg = ev.data;
+        try {
+          const j = JSON.parse(ev.data);
+          const ui = j?.data?.ui;
+          if (ui && ui.type === 'chat') {
+            const from = String(ui.name || 'Someone');
+            const text = String(ui.text || '');
+            const kind = String(ui.kind || 'say');
+            if (ui.avatar) avSet(from, ui.avatar);
+            const mine = from.toLowerCase() === meHandle().toLowerCase();
+            const t = ui.at
+              ? new Date(ui.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+              : nowHM();
+            if (kind === 'say') {
+              plPush('room', `<div class="er-say${mine ? ' mine' : ''}" data-from="${esc(from)}" data-time="${t}">${esc(text)}</div>`);
+            } else {
+              const full = kind === 'semi' ? `${from}${text}` : `${from} ${text}`;
+              plPush('room', `<div class="er-pose${mine ? ' mine' : ''}" data-from="${esc(from)}">${esc(full)}</div>`);
+            }
+            return;
+          }
+          if (typeof j.msg === 'string') msg = j.msg;
+          else if (typeof j.data === 'string') msg = j.data;
+          else return;
+        } catch {}
+        if (typeof msg === 'string' && msg.trim()) {
+          formatGameMessage(msg);
         }
-        if (typeof j.msg === 'string') msg = j.msg;
-        else if (typeof j.data === 'string') msg = j.data;
-        else return;
-      } catch {}
-      if (typeof msg === 'string' && msg.trim()) {
-        formatGameMessage(msg);
+      };
+
+      ws.onerror = () => {
+        if (sock !== ws) return;
+        PL.live = false;
+        renderLocCard();
+      };
+
+      ws.onclose = () => {
+        if (sock !== ws) return;
+        PL.live = false;
+        renderLocCard();
+        if (!unloading) {
+          if (!reconnecting) {
+            reconnecting = true;
+            plPush(PL.cur, '<div class="er-sys" data-tag="UPLINK">UPLINK DISCONNECTED — RECONNECTING...</div>');
+          }
+          const delay = Math.min(10000, 1500 * Math.pow(1.6, Math.min(reconnectAttempts, 5)));
+          reconnectAttempts += 1;
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(connectWs, delay);
+        }
+      };
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && (!sock || sock.readyState > 1)) {
+        reconnectAttempts = 0;
+        connectWs();
       }
-    };
-    sock.onerror = () => {
-      PL.live = false;
-      renderLocCard();
-    };
-    sock.onclose = () => {
-      PL.live = false;
-      renderLocCard();
-      plPush(PL.cur, '<div class="er-sys" data-tag="UPLINK">UPLINK DISCONNECTED</div>');
-    };
+    });
+    connectWs();
 
     const MODES = ['say', 'pose', 'ooc', 'cmd', 'page'];
     const PLACEHOLDERS = () => ({

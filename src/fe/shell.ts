@@ -241,7 +241,7 @@ export function renderShell(opts: ShellOpts): string {
   <script src="/vendor/gsap/ScrambleTextPlugin.min.js"></script>
   <script type="module" src="/js/edgerunners-gl.js?v=2"></script>
   <script src="/js/edgerunners-ui.js" defer></script>
-  <script src="/js/edgerunners-app.js?v=47" defer></script>
+  <script src="/js/edgerunners-app.js?v=48" defer></script>
   ${opts.extraScripts || ""}
 </body>
 </html>`;
