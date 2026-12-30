@@ -163,7 +163,7 @@ main:has(.jb-gate)::before{content:"";position:fixed;inset:0;background:linear-g
 .er-sh-v{display:flex;flex-direction:column;gap:2px;padding:7px 10px;background:rgba(4,8,16,.78);border:1px solid rgba(0,240,255,.25)}
 .er-sh-v span{font:600 9.5px var(--mono);letter-spacing:.14em;color:var(--c);text-transform:uppercase}
 .er-sh-v b{font:600 13px var(--mono);color:#eef6fc}
-.er-sh-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.er-sh-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
 .er-sh-st{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;background:rgba(0,240,255,.06);border:1px solid rgba(0,240,255,.2);font:600 11.5px var(--mono)}
 .er-sh-st span{color:var(--mut);font-size:10px;letter-spacing:.1em}
 .er-sh-st b{color:var(--y)}
