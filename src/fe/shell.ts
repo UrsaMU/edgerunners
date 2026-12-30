@@ -135,19 +135,7 @@ export function renderShell(opts: ShellOpts): string {
     </div>`
     : "";
 
-  const bootHtml = opts.mode === "home"
-    ? `<div id="boot" role="status" aria-live="polite">
-  <div class="box">
-    <img id="bootlogo" src="${assets}/sam-logo.svg" alt="" style="display:block;height:96px;margin-bottom:22px;filter:drop-shadow(0 0 14px rgba(192,15,2,.8))">
-    <div class="bl"><i></i><span>MOUNTING NIGHT_CITY.IMG</span></div>
-    <div class="bl"><i></i><span>INITIALIZING NEURAL DECK</span></div>
-    <div class="bl"><i></i><span>SYNCING UPLINK TELEMETRY</span></div>
-    <div class="bar"><i id="bar"></i></div>
-    <div class="row"><span id="bytes">0 KB</span><span id="pct">0%</span></div>
-  </div>
-  <button id="skip" type="button">Skip intro</button>
-</div>`
-    : "";
+  const bootHtml = "";
 
   let mainInner = opts.bodyHtml;
   if (opts.mode === "wiki") {

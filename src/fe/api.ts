@@ -9,6 +9,7 @@ import {
 } from "./pages.ts";
 import {
   DEFAULT_ADMIN_MENU,
+  DEFAULT_FRONT_PAGE,
   DEFAULT_PUBLIC_MENU,
   loadMenuSettings,
   saveMenuSettings,
@@ -376,6 +377,7 @@ export async function edgerunnersApiHandler(
       defaults: {
         publicMenu: DEFAULT_PUBLIC_MENU,
         adminMenu: DEFAULT_ADMIN_MENU,
+        frontPage: DEFAULT_FRONT_PAGE,
       },
     });
   }
@@ -890,7 +892,12 @@ export async function edgerunnersApiHandler(
     if (!feUser.isStaff) {
       return json({ ok: false, msg: "Staff access required." }, 403);
     }
-    const settings = await saveMenuSettings(body);
+    const current = await loadMenuSettings();
+    const settings = await saveMenuSettings({
+      publicMenu: body.publicMenu ?? current.publicMenu,
+      adminMenu: body.adminMenu ?? current.adminMenu,
+      frontPage: body.frontPage ?? current.frontPage,
+    });
     return json({ ok: true, settings });
   }
 

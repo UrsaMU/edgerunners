@@ -3,6 +3,7 @@ import { dbojs, getConfig } from "@ursamu/mush";
 import { getNote } from "@ursamu/notes";
 import { type FeUser, isApprovedCpr, safeNextUrl } from "./auth.ts";
 import { esc, renderShell } from "./shell.ts";
+import { getCachedMenuSettings } from "./menus.ts";
 
 function htmlRes(html: string, status = 200): Response {
   return new Response(html, {
@@ -167,24 +168,13 @@ function mdToHtml(md: string): string {
 }
 
 export function renderHomePage(user: FeUser | null): Response {
-  const telnetPort = String(getConfig<number>("server.telnet", 4201) ?? 4201);
-  const host = "localhost";
-  const ticker =
-    "NIGHT CITY // 2045 // DATA POOL ONLINE // CHROME UP OR FLATLINE // URSAMU ENGINE // EDGERUNNERS // ";
-  const bodyHtml = `<section id="hero">
-    <div class="wrap hero-in">
-      <p class="tag"><img class="tagbg" src="/assets/hud/tag-pk.svg" alt=""><i></i>NIGHT CITY // 2045 // CYBERPUNK RED</p>
-      <h1 class="title" id="title" data-text="EDGERUNNERS">EDGERUNNERS</h1>
-      <p class="sub">STYLE OVER SUBSTANCE. ATTITUDE IS EVERYTHING. LIVE ON THE EDGE.</p>
-      <div class="hrow">
-        <div class="hrow-copy">
-          <p class="lede">A Cyberpunk RED text roleplaying grid set in the Time of the Red. Wire into Night City through your browser or telnet client.</p>
-          <div class="ctas">
-            <a class="btn" href="${user ? "/play" : "/login"}">Jack In Now</a>
-            <a class="btn ghost" href="/wiki">Read the Feed</a>
-          </div>
-        </div>
-        <div class="uplink">
+  const fp = getCachedMenuSettings().frontPage;
+  const defaultPort = String(getConfig<number>("server.telnet", 4201) ?? 4201);
+  const telnetPort = fp.uplinkPort || defaultPort;
+  const host = fp.uplinkHost || "localhost";
+  const ticker = fp.tickerText.endsWith(" ") ? fp.tickerText : `${fp.tickerText} `;
+  const uplinkHtml = fp.showUplink
+    ? `<div class="uplink">
           <div class="fr" style="inset:0;background:var(--c);opacity:.75"></div>
           <div class="fr" style="inset:2px;background:linear-gradient(170deg,rgba(0,240,255,.05),rgba(6,8,16,.92) 40%);backdrop-filter:blur(8px)"></div>
           <img class="hud" src="/assets/hud/c4-cy.svg" alt="" style="top:-10px;right:-10px;width:250px;filter:drop-shadow(0 0 10px rgba(0,240,255,.7))">
@@ -196,10 +186,28 @@ export function renderHomePage(user: FeUser | null): Response {
             <div class="hpf"><span class="pre">PORT<b>//</b></span><code id="uport">${esc(telnetPort)}</code></div>
             <button id="copy" type="button" aria-label="Copy host and port">COPY</button>
           </div>
+        </div>`
+    : "";
+  const tickerHtml = fp.showTicker
+    ? `<div class="ticker" aria-hidden="true"><div>${esc(ticker.repeat(4))}</div></div>`
+    : "";
+  const bodyHtml = `<section id="hero">
+    <div class="wrap hero-in">
+      <p class="tag"><img class="tagbg" src="/assets/hud/tag-pk.svg" alt=""><i></i>${esc(fp.tag)}</p>
+      <h1 class="title" id="title" data-text="${esc(fp.title)}">${esc(fp.title)}</h1>
+      <p class="sub">${esc(fp.subtitle)}</p>
+      <div class="hrow">
+        <div class="hrow-copy">
+          <p class="lede">${esc(fp.lede)}</p>
+          <div class="ctas">
+            <a class="btn" href="${user ? "/play" : "/login"}">${esc(fp.primaryCtaLabel)}</a>
+            <a class="btn ghost" href="${esc(fp.secondaryCtaHref)}">${esc(fp.secondaryCtaLabel)}</a>
+          </div>
         </div>
+        ${uplinkHtml}
       </div>
     </div>
-    <div class="ticker" aria-hidden="true"><div>${esc(ticker.repeat(4))}</div></div>
+    ${tickerHtml}
   </section>`;
   return htmlRes(
     renderShell({

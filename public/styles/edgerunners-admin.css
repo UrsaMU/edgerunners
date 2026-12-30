@@ -3287,6 +3287,67 @@ article#main-db.dash-browser {
   flex-shrink: 0;
 }
 
+.ed-fp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.ed-fp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0 !important;
+  min-width: 0;
+}
+
+.ed-fp-field span {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7693ad;
+}
+
+.ed-fp-field input,
+.ed-fp-field textarea {
+  width: 100% !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.ed-fp-wide {
+  grid-column: 1 / -1;
+}
+
+.ed-fp-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-top: 6px;
+}
+
+.ed-fp-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 !important;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: #c8dae9;
+}
+
+.ed-fp-chk input {
+  margin: 0 !important;
+}
+
+@media (max-width: 768px) {
+  .ed-fp-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 980px) {
   .ed-me-cols {
     grid-template-columns: 1fr;

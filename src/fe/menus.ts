@@ -17,9 +17,25 @@ export interface AdminMenuItem {
   enabled: boolean;
 }
 
+export interface FrontPageSettings {
+  tag: string;
+  title: string;
+  subtitle: string;
+  lede: string;
+  primaryCtaLabel: string;
+  secondaryCtaLabel: string;
+  secondaryCtaHref: string;
+  showUplink: boolean;
+  uplinkHost: string;
+  uplinkPort: string;
+  showTicker: boolean;
+  tickerText: string;
+}
+
 export interface MenuSettings {
   publicMenu: PublicMenuItem[];
   adminMenu: AdminMenuItem[];
+  frontPage: FrontPageSettings;
 }
 
 const MENU_SETTINGS_PATH = join(Deno.cwd(), "data", "menus.json");
@@ -41,10 +57,26 @@ export const DEFAULT_ADMIN_MENU: AdminMenuItem[] = [
   { id: "settings", label: "Settings", enabled: true },
 ];
 
+export const DEFAULT_FRONT_PAGE: FrontPageSettings = {
+  tag: "NIGHT CITY // 2045 // CYBERPUNK RED",
+  title: "EDGERUNNERS",
+  subtitle: "STYLE OVER SUBSTANCE. ATTITUDE IS EVERYTHING. LIVE ON THE EDGE.",
+  lede: "A Cyberpunk RED text roleplaying grid set in the Time of the Red. Wire into Night City through your browser or telnet client.",
+  primaryCtaLabel: "Jack In Now",
+  secondaryCtaLabel: "Read the Feed",
+  secondaryCtaHref: "/wiki",
+  showUplink: true,
+  uplinkHost: "localhost",
+  uplinkPort: "",
+  showTicker: true,
+  tickerText: "NIGHT CITY // 2045 // DATA POOL ONLINE // CHROME UP OR FLATLINE // URSAMU ENGINE // EDGERUNNERS // ",
+};
+
 function cloneDefaults(): MenuSettings {
   return {
     publicMenu: DEFAULT_PUBLIC_MENU.map((item) => ({ ...item })),
     adminMenu: DEFAULT_ADMIN_MENU.map((item) => ({ ...item })),
+    frontPage: { ...DEFAULT_FRONT_PAGE },
   };
 }
 
@@ -115,7 +147,29 @@ export function normalizeMenuSettings(raw: unknown): MenuSettings {
       .filter((x): x is AdminMenuItem => x !== null)
     : DEFAULT_ADMIN_MENU.map((item) => ({ ...item }));
 
-  return { publicMenu, adminMenu };
+  const rawFp = (data.frontPage && typeof data.frontPage === "object")
+    ? data.frontPage as Record<string, unknown>
+    : {};
+  const strOr = (val: unknown, fb: string, max = 300) => {
+    const s = typeof val === "string" ? val.trim() : "";
+    return s ? s.slice(0, max) : fb;
+  };
+  const frontPage: FrontPageSettings = {
+    tag: strOr(rawFp.tag, DEFAULT_FRONT_PAGE.tag, 120),
+    title: strOr(rawFp.title, DEFAULT_FRONT_PAGE.title, 80),
+    subtitle: strOr(rawFp.subtitle, DEFAULT_FRONT_PAGE.subtitle, 200),
+    lede: strOr(rawFp.lede, DEFAULT_FRONT_PAGE.lede, 500),
+    primaryCtaLabel: strOr(rawFp.primaryCtaLabel, DEFAULT_FRONT_PAGE.primaryCtaLabel, 50),
+    secondaryCtaLabel: strOr(rawFp.secondaryCtaLabel, DEFAULT_FRONT_PAGE.secondaryCtaLabel, 50),
+    secondaryCtaHref: sanitizeMenuHref(rawFp.secondaryCtaHref, DEFAULT_FRONT_PAGE.secondaryCtaHref),
+    showUplink: rawFp.showUplink !== false,
+    uplinkHost: strOr(rawFp.uplinkHost, DEFAULT_FRONT_PAGE.uplinkHost, 120),
+    uplinkPort: typeof rawFp.uplinkPort === "string" ? rawFp.uplinkPort.trim().slice(0, 16) : "",
+    showTicker: rawFp.showTicker !== false,
+    tickerText: strOr(rawFp.tickerText, DEFAULT_FRONT_PAGE.tickerText, 400),
+  };
+
+  return { publicMenu, adminMenu, frontPage };
 }
 
 export async function loadMenuSettings(): Promise<MenuSettings> {

@@ -1549,15 +1549,69 @@
     panel.innerHTML = `
       <div class="ed-dp-head">
         <div>
-          <h3>// MENU EDITOR (PUBLIC &amp; ADMIN)</h3>
-          <p class="muted">Reorder, rename, show/hide, or add links to the public header menu and admin navigation.</p>
+          <h3>// SITE FRONT PAGE &amp; MENU EDITOR</h3>
+          <p class="muted">Configure the public home page (/), public header navigation, and admin tabs &amp; sidebar.</p>
         </div>
         <div class="ed-menu-hacts">
-          <button type="button" class="primary ed-me-save">Save Menus</button>
+          <button type="button" class="primary ed-me-save">Save Settings</button>
         </div>
       </div>
       <p class="ed-wm-msg ed-me-msg" hidden></p>
       <div class="ed-me-cols">
+        <div class="ed-me-col ed-fp-col">
+          <div class="ed-me-subhead">
+            <span>FRONT PAGE (/)</span>
+            <div class="ed-me-subacts">
+              <button type="button" class="secondary outline ed-me-resetfp">Reset</button>
+            </div>
+          </div>
+          <div class="ed-fp-grid">
+            <label class="ed-fp-field">
+              <span>Eyebrow Tag</span>
+              <input type="text" class="ed-fp-tag" placeholder="NIGHT CITY // 2045 // CYBERPUNK RED">
+            </label>
+            <label class="ed-fp-field">
+              <span>Hero Title</span>
+              <input type="text" class="ed-fp-title" placeholder="EDGERUNNERS">
+            </label>
+            <label class="ed-fp-field ed-fp-wide">
+              <span>Subtitle</span>
+              <input type="text" class="ed-fp-sub" placeholder="STYLE OVER SUBSTANCE. ATTITUDE IS EVERYTHING. LIVE ON THE EDGE.">
+            </label>
+            <label class="ed-fp-field ed-fp-wide">
+              <span>Description</span>
+              <textarea class="ed-fp-lede" rows="2" placeholder="A Cyberpunk RED text roleplaying grid..."></textarea>
+            </label>
+            <label class="ed-fp-field">
+              <span>Primary CTA Label</span>
+              <input type="text" class="ed-fp-cta1" placeholder="Jack In Now">
+            </label>
+            <label class="ed-fp-field">
+              <span>Secondary CTA Label</span>
+              <input type="text" class="ed-fp-cta2" placeholder="Read the Feed">
+            </label>
+            <label class="ed-fp-field">
+              <span>Secondary CTA Link</span>
+              <input type="text" class="ed-fp-cta2href" placeholder="/wiki">
+            </label>
+            <label class="ed-fp-field">
+              <span>Uplink Host</span>
+              <input type="text" class="ed-fp-host" placeholder="localhost">
+            </label>
+            <label class="ed-fp-field">
+              <span>Uplink Port (blank = server default)</span>
+              <input type="text" class="ed-fp-port" placeholder="4201">
+            </label>
+            <label class="ed-fp-field ed-fp-wide">
+              <span>Ticker Text</span>
+              <input type="text" class="ed-fp-ticker" placeholder="NIGHT CITY // 2045 // DATA POOL ONLINE // ...">
+            </label>
+            <div class="ed-fp-toggles ed-fp-wide">
+              <label class="ed-fp-chk"><input type="checkbox" class="ed-fp-showuplink" checked><span>Show // UPLINK box</span></label>
+              <label class="ed-fp-chk"><input type="checkbox" class="ed-fp-showticker" checked><span>Show scrolling ticker</span></label>
+            </div>
+          </div>
+        </div>
         <div class="ed-me-col">
           <div class="ed-me-subhead">
             <span>PUBLIC MENU (HEADER &amp; DRAWER)</span>
@@ -1587,7 +1641,47 @@
     const admListEl = panel.querySelector('.ed-me-admlist');
     const saveBtn = panel.querySelector('.ed-me-save');
 
-    let state = { publicMenu: [], adminMenu: [] };
+    let state = { publicMenu: [], adminMenu: [], frontPage: {} };
+
+    const fpInputs = {
+      tag: panel.querySelector('.ed-fp-tag'),
+      title: panel.querySelector('.ed-fp-title'),
+      subtitle: panel.querySelector('.ed-fp-sub'),
+      lede: panel.querySelector('.ed-fp-lede'),
+      primaryCtaLabel: panel.querySelector('.ed-fp-cta1'),
+      secondaryCtaLabel: panel.querySelector('.ed-fp-cta2'),
+      secondaryCtaHref: panel.querySelector('.ed-fp-cta2href'),
+      uplinkHost: panel.querySelector('.ed-fp-host'),
+      uplinkPort: panel.querySelector('.ed-fp-port'),
+      tickerText: panel.querySelector('.ed-fp-ticker'),
+      showUplink: panel.querySelector('.ed-fp-showuplink'),
+      showTicker: panel.querySelector('.ed-fp-showticker'),
+    };
+
+    const syncFpInputs = () => {
+      const fp = state.frontPage || {};
+      if (fpInputs.tag) fpInputs.tag.value = fp.tag || '';
+      if (fpInputs.title) fpInputs.title.value = fp.title || '';
+      if (fpInputs.subtitle) fpInputs.subtitle.value = fp.subtitle || '';
+      if (fpInputs.lede) fpInputs.lede.value = fp.lede || '';
+      if (fpInputs.primaryCtaLabel) fpInputs.primaryCtaLabel.value = fp.primaryCtaLabel || '';
+      if (fpInputs.secondaryCtaLabel) fpInputs.secondaryCtaLabel.value = fp.secondaryCtaLabel || '';
+      if (fpInputs.secondaryCtaHref) fpInputs.secondaryCtaHref.value = fp.secondaryCtaHref || '';
+      if (fpInputs.uplinkHost) fpInputs.uplinkHost.value = fp.uplinkHost || '';
+      if (fpInputs.uplinkPort) fpInputs.uplinkPort.value = fp.uplinkPort || '';
+      if (fpInputs.tickerText) fpInputs.tickerText.value = fp.tickerText || '';
+      if (fpInputs.showUplink) fpInputs.showUplink.checked = fp.showUplink !== false;
+      if (fpInputs.showTicker) fpInputs.showTicker.checked = fp.showTicker !== false;
+    };
+
+    Object.entries(fpInputs).forEach(([key, el]) => {
+      if (!el) return;
+      const evt = el.type === 'checkbox' ? 'change' : 'input';
+      el.addEventListener(evt, () => {
+        state.frontPage = state.frontPage || {};
+        state.frontPage[key] = el.type === 'checkbox' ? el.checked : el.value;
+      });
+    });
 
     const showMsg = (txt, isErr = false) => {
       if (!msgEl) return;
@@ -1736,8 +1830,10 @@
         state = {
           publicMenu: (data.settings?.publicMenu || []).map((x) => ({ ...x })),
           adminMenu: mergeDetectedAdminTabs(data.settings?.adminMenu || []),
+          frontPage: { ...(data.settings?.frontPage || {}) },
         };
         showMsg('');
+        syncFpInputs();
         render();
       } catch (err) {
         showMsg(err instanceof Error ? err.message : 'Failed to load menus.', true);
@@ -1763,6 +1859,13 @@
         enabled: true,
       });
       render();
+    });
+
+    panel.querySelector('.ed-me-resetfp')?.addEventListener('click', () => {
+      if (!cachedMenuDefaults?.frontPage) return;
+      state.frontPage = { ...cachedMenuDefaults.frontPage };
+      syncFpInputs();
+      showMsg('Front page reset to defaults (click Save Settings to apply).');
     });
 
     panel.querySelector('.ed-me-resetpub')?.addEventListener('click', () => {
@@ -1799,10 +1902,12 @@
         state = {
           publicMenu: (data.settings.publicMenu || []).map((x) => ({ ...x })),
           adminMenu: mergeDetectedAdminTabs(data.settings.adminMenu || []),
+          frontPage: { ...(data.settings.frontPage || {}) },
         };
         applyAdminMenuConfig();
+        syncFpInputs();
         render();
-        showMsg('Menus saved and applied.');
+        showMsg('Front page & menus saved and applied.');
       } catch (err) {
         showMsg(err instanceof Error ? err.message : 'Save failed.', true);
       } finally {
