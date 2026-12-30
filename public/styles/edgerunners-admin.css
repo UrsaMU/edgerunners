@@ -1028,6 +1028,37 @@ button.danger:hover, .btn-danger:hover {
   font-size: 10.5px !important;
 }
 
+.ed-wiki-inline-compact {
+  padding: 10px 14px !important;
+}
+
+.ed-wiki-inline-compact .ed-wt-head {
+  margin-bottom: 0 !important;
+}
+
+.ed-wiki-inline-compact .ed-wi-msg {
+  flex: 1 1 auto;
+  margin: 0 10px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#main-pages.ed-ml-mode > :not(#ed-media-library) {
+  display: none !important;
+}
+
+.ed-media-view .editor-path-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ed-ml-back {
+  text-decoration: none;
+}
+
 .ed-wi-lib {
   display: inline-flex;
   align-items: center;

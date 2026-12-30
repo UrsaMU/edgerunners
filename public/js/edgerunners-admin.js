@@ -1109,19 +1109,20 @@
     ta.addEventListener('input', syncThumbFromBody);
     syncThumbFromBody();
 
-    // ── Compact Inline Image bar on Create/Edit (uploads & inserts; full gallery lives in Media Library) ──
+    // ── Single-line Inline Image bar on Create/Edit ──
     const inlineSec = document.createElement('section');
     inlineSec.className = 'ed-wiki-inline ed-wiki-inline-compact';
+    const backParam = encodeURIComponent(location.pathname + location.search);
     inlineSec.innerHTML = `
       <div class="ed-wt-head">
         <span>INLINE IMAGES</span>
+        <span class="ed-wm-msg ed-wi-msg" hidden></span>
         <div class="ed-wm-hacts">
           <button type="button" class="primary ed-wi-pick">Upload &amp; Insert</button>
-          <a class="secondary outline ed-wi-lib" href="/admin/wiki?media=1">Media Library</a>
+          <a class="secondary outline ed-wi-lib" href="/admin/wiki?media=1&from=${backParam}">Media Library</a>
           <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="ed-wi-file" hidden>
         </div>
       </div>
-      <p class="ed-wm-msg ed-wi-msg">Upload an inline image to insert at cursor, or open the searchable Media Library to copy URLs or delete files.</p>
     `;
     tools.insertAdjacentElement('afterend', inlineSec);
 
@@ -1133,6 +1134,7 @@
       if (!wiMsg) return;
       wiMsg.textContent = txt;
       wiMsg.dataset.kind = isErr ? 'err' : 'ok';
+      wiMsg.hidden = !txt;
     };
 
     const insertAtCursor = (snippet) => {
@@ -1191,26 +1193,37 @@
     actions.appendChild(openBtn);
 
     let panel = document.getElementById('ed-media-library');
+    const params = new URLSearchParams(location.search);
+    const fromUrl = params.get('from');
+    const safeFrom = fromUrl && fromUrl.startsWith('/admin/') ? fromUrl : '';
     if (!panel) {
       panel = document.createElement('section');
       panel.id = 'ed-media-library';
-      panel.className = 'ed-job-panel';
+      panel.className = 'ed-media-view';
       panel.hidden = true;
       panel.setAttribute('aria-label', 'Wiki Media Library');
       panel.innerHTML = `
-        <div class="ed-job-head">
-          <h2 class="ed-job-title">Wiki Media Library (Inline Images)</h2>
-          <button type="button" class="ed-job-close" aria-label="Close Media Library">Close</button>
-        </div>
+        <header class="editor-header">
+          <div>
+            <p class="editor-path-line">
+              ${safeFrom ? `<a class="back-link ed-ml-back" href="${escHtml(safeFrom)}">← Back to article</a>` : ''}
+              <button type="button" class="back-link ed-ml-index">← Wiki index</button>
+            </p>
+            <p class="muted dash-kicker">INLINE ASSETS</p>
+            <h1 class="page-title page-title-tight">Wiki Media Library</h1>
+          </div>
+          <div class="editor-actions">
+            <button type="button" class="primary ed-ml-upload">Upload Image</button>
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="ed-ml-file" hidden>
+          </div>
+        </header>
         <div class="ed-ml-bar">
           <input type="search" class="ed-ml-search" placeholder="Search images by filename..." autocomplete="off">
-          <button type="button" class="primary ed-ml-upload">Upload Image</button>
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="ed-ml-file" hidden>
         </div>
         <p class="ed-wm-msg ed-ml-msg" hidden></p>
         <ul class="ed-wi-grid ed-ml-grid" aria-label="Uploaded inline wiki images"></ul>
       `;
-      header.insertAdjacentElement('afterend', panel);
+      mainPages.appendChild(panel);
     }
 
     const searchInp = panel.querySelector('.ed-ml-search');
@@ -1310,15 +1323,18 @@
 
     const setOpen = (open) => {
       panel.hidden = !open;
+      mainPages.classList.toggle('ed-ml-mode', open);
       openBtn.setAttribute('aria-expanded', String(open));
       if (open) {
         loadMedia();
         searchInp?.focus();
+      } else if (new URLSearchParams(location.search).has('media')) {
+        history.replaceState(null, '', '/admin/wiki');
       }
     };
 
-    openBtn.addEventListener('click', () => setOpen(panel.hidden));
-    panel.querySelector('.ed-job-close')?.addEventListener('click', () => setOpen(false));
+    openBtn.addEventListener('click', () => setOpen(true));
+    panel.querySelector('.ed-ml-index')?.addEventListener('click', () => setOpen(false));
     searchInp?.addEventListener('input', renderGrid);
     uploadBtn?.addEventListener('click', () => fileInp?.click());
     fileInp?.addEventListener('change', async () => {
