@@ -431,6 +431,7 @@ export async function loadWikiEntries(
   async function walk(dir: string, prefix = "") {
     try {
       for await (const e of Deno.readDir(dir)) {
+        if (e.name.startsWith(".") || e.name.startsWith("_")) continue;
         if (e.isDirectory) {
           await walk(join(dir, e.name), prefix ? `${prefix}/${e.name}` : e.name);
         } else if (e.name.endsWith(".md")) {
@@ -588,38 +589,16 @@ export async function renderWikiPage(
   const dpSettings = await loadDataPoolSettings();
   const dpGroups = buildDataPoolGroups(publicEntries, dpSettings);
 
-  const rawSlug = pathname.replace(/^\/wiki\/?/, "").replace(/\.md$/i, "");
-  const isHub = rawSlug === "" || rawSlug.toLowerCase() === "data_pool";
-  const curSlug = isHub ? "" : rawSlug.toLowerCase();
-
-  const navLinks: [string, string, string][] = [
-    ["01", "Data Pool Hub", "/wiki"],
-    ["02", "Play Grid", "/play"],
-    ["03", "Runners", "/characters"],
-    ["04", "Requests", "/jobs"],
-  ];
-  if (user?.isStaff) navLinks.push(["05", "Data Pool Setup", "/admin/wiki"]);
-
-  const navPortlet = `<div class="portlet portlet-nav"><h3>NET // UPLINK</h3><ul>${
-    navLinks.map(([num, label, href]) => {
-      const cur = (href === "/wiki" && isHub) ? ' aria-current="page"' : "";
-      return `<li><a href="${href}"${cur}><b>${num}</b><span>${label}</span></a></li>`;
-    }).join("")
-  }</ul></div>`;
-
-  const groupPortlets = dpGroups.length
+  const sidebarHtml = dpGroups.length
     ? dpGroups
       .map((g) => `<div class="portlet"><h3>${esc(g.label)}</h3><ul>${
-        g.items.map((e, idx) => {
-          const num = String(idx + 1).padStart(2, "0");
-          const cur = e.slug.toLowerCase() === curSlug ? ' aria-current="page"' : "";
-          return `<li><a href="/wiki/${esc(e.slug)}"${cur}><b>${num}</b><span>${esc(e.title)}</span></a></li>`;
-        }).join("")
+        g.items.map((e) => `<li><a href="/wiki/${esc(e.slug)}">${esc(e.title)}</a></li>`).join("")
       }</ul></div>`)
       .join("")
-    : '<div class="portlet"><h3>DATA POOL</h3><ul><li><a href="/wiki/home"><b>01</b><span>Home</span></a></li></ul></div>';
+    : '<div class="portlet"><h3>DATA POOL</h3><ul><li><a href="/wiki/home">Home</a></li></ul></div>';
 
-  const sidebarHtml = navPortlet + groupPortlets;
+  const rawSlug = pathname.replace(/^\/wiki\/?/, "").replace(/\.md$/i, "");
+  const isHub = rawSlug === "" || rawSlug.toLowerCase() === "data_pool";
 
   if (isHub) {
     const hiddenSlugs = new Set(dpSettings.hiddenSlugs);
