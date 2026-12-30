@@ -646,6 +646,7 @@ export async function renderWikiPage(
         path: pathname,
         user,
         wikiTitle: "DATA POOL",
+        wikiEditHref: user?.isStaff ? "/admin/wiki" : undefined,
         bodyHtml: hubHtml,
         sidebarHtml,
       }),
