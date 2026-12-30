@@ -526,7 +526,7 @@ function buildDataPoolGroups(
   const used = new Set<string>();
   const groups: { id: string; label: string; items: WikiEntry[] }[] = [];
 
-  if (Array.isArray(dpSettings.categories) && dpSettings.categories.length > 0) {
+  if (dpSettings.configured && Array.isArray(dpSettings.categories)) {
     for (const cat of dpSettings.categories) {
       const items: WikiEntry[] = [];
       for (const slug of cat.slugs) {
@@ -540,6 +540,7 @@ function buildDataPoolGroups(
         groups.push({ id: cat.id || cat.name, label: cat.name, items });
       }
     }
+    return groups;
   }
 
   const remaining = publicEntries.filter(

@@ -259,20 +259,12 @@
         </div>
         <form class="ed-job-form">
           <div class="ed-dp-sec-wrap">
-            <div class="ed-dp-subhd">1. Categories</div>
+            <div class="ed-dp-subhd">Categories &amp; Pages</div>
             <div class="ed-dp-catadd">
               <input type="text" class="ed-dp-newcat" placeholder="Type category name (e.g. NIGHT CITY, LOCATIONS, RULES)" maxlength="60">
               <button type="button" class="secondary outline ed-dp-addcat">+ Add Category</button>
             </div>
             <div class="ed-dp-cats"></div>
-          </div>
-          <div class="ed-dp-sec-wrap">
-            <div class="ed-dp-subhd">2. Uncategorized &amp; Hidden Public Pages</div>
-            <div class="ed-dp-pages">Loading Data Pool pages...</div>
-          </div>
-          <div class="ed-dp-sec-wrap">
-            <div class="ed-dp-subhd">Hide Default Folder Sections</div>
-            <div class="ed-dp-sections"></div>
           </div>
           <div class="ed-job-foot">
             <a class="ed-dp-preview" href="/wiki" target="_blank" rel="noopener">Open Data Pool &gt;&gt;</a>
@@ -291,15 +283,12 @@
     const newCatInp = panel.querySelector('.ed-dp-newcat');
     const addCatBtn = panel.querySelector('.ed-dp-addcat');
     const catsWrap = panel.querySelector('.ed-dp-cats');
-    const secWrap = panel.querySelector('.ed-dp-sections');
-    const pagesWrap = panel.querySelector('.ed-dp-pages');
     const msgEl = panel.querySelector('.ed-job-msg');
     const submitBtn = panel.querySelector('.ed-job-submit');
 
     let dpState = {
       cats: [], // { id, name }
-      pages: [], // { slug, title, section, catId } (catId = '' for default, '__hide__' for hidden)
-      hiddenSections: new Set(),
+      pages: [], // { slug, title, section, catId }
     };
 
     function escHtml(s) {
@@ -317,89 +306,59 @@
     }
 
     function renderDpEditors() {
-      if (catsWrap) {
-        catsWrap.innerHTML = '';
-        if (!dpState.cats.length) {
-          catsWrap.innerHTML = '<p class="muted">No custom categories yet. Add one above to organize pages.</p>';
-        } else {
-          dpState.cats.forEach((cat, idx) => {
-            const catPages = dpState.pages.filter((p) => p.catId === cat.id);
-            const available = dpState.pages.filter((p) => p.catId !== cat.id);
-            const card = document.createElement('div');
-            card.className = 'ed-dp-catcard';
-            const rowsHtml = catPages.length
-              ? catPages.map((p, pi) => `
-                <div class="ed-dp-catpage">
-                  <div class="ed-dp-move">
-                    <button type="button" class="secondary outline" data-cpg-up="${escHtml(cat.id)}|${escHtml(p.slug)}" ${pi === 0 ? 'disabled' : ''} title="Move up">▲</button>
-                    <button type="button" class="secondary outline" data-cpg-dn="${escHtml(cat.id)}|${escHtml(p.slug)}" ${pi === catPages.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
-                  </div>
-                  <div class="ed-dp-info">
-                    <strong>${escHtml(p.title)}</strong>
-                    <code>/${escHtml(p.slug)}</code>
-                  </div>
-                  <button type="button" class="secondary outline ed-dp-cpgrem" data-cpg-rem="${escHtml(p.slug)}" title="Remove from this category">Remove</button>
-                </div>
-              `).join('')
-              : '<p class="muted ed-dp-empty">No pages in this category yet.</p>';
-
-            const addOpts = available.length
-              ? `<option value="">+ Add page to ${escHtml(cat.name)}...</option>` +
-                available.map((p) => `<option value="${escHtml(p.slug)}">${escHtml(p.title)} (/${escHtml(p.slug)})</option>`).join('')
-              : `<option value="">All public pages are already in this category</option>`;
-
-            card.innerHTML = `
-              <div class="ed-dp-catrow">
-                <div class="ed-dp-move">
-                  <button type="button" class="secondary outline" data-cat-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move category up">▲</button>
-                  <button type="button" class="secondary outline" data-cat-dn="${idx}" ${idx === dpState.cats.length - 1 ? 'disabled' : ''} title="Move category down">▼</button>
-                </div>
-                <input type="text" class="ed-dp-catname" data-cat-idx="${idx}" value="${escHtml(cat.name)}" maxlength="60">
-                <button type="button" class="danger ed-dp-catdel" data-cat-del="${idx}">Remove Category</button>
-              </div>
-              <div class="ed-dp-catpages">${rowsHtml}</div>
-              <div class="ed-dp-catpick">
-                <select class="ed-dp-addpage" data-cat-id="${escHtml(cat.id)}" ${available.length ? '' : 'disabled'}>${addOpts}</select>
-              </div>
-            `;
-            catsWrap.appendChild(card);
-          });
-        }
+      if (!catsWrap) return;
+      catsWrap.innerHTML = '';
+      if (!dpState.cats.length) {
+        catsWrap.innerHTML = '<p class="muted">No categories yet. Add a category above, then add public pages to it. Only pages in your categories appear in Data Pool.</p>';
+        return;
       }
-
-      if (pagesWrap) {
-        pagesWrap.innerHTML = '';
-        const rest = dpState.pages.filter((p) => !p.catId || p.catId === '__hide__');
-        if (!rest.length) {
-          pagesWrap.innerHTML = '<p class="muted">Every public page is assigned to a category above.</p>';
-        } else {
-          rest.forEach((p) => {
-            const idx = dpState.pages.indexOf(p);
-            const row = document.createElement('div');
-            row.className = 'ed-dp-row';
-            const opts = [
-              `<option value=""${p.catId === '' ? ' selected' : ''}>Default (${escHtml(p.section)})</option>`,
-              ...dpState.cats.map((c) =>
-                `<option value="${escHtml(c.id)}">Add to: ${escHtml(c.name)}</option>`
-              ),
-              `<option value="__hide__"${p.catId === '__hide__' ? ' selected' : ''}>Hidden from Data Pool</option>`,
-            ].join('');
-            row.innerHTML = `
+      dpState.cats.forEach((cat, idx) => {
+        const catPages = dpState.pages.filter((p) => p.catId === cat.id);
+        const available = dpState.pages.filter((p) => !p.catId);
+        const card = document.createElement('div');
+        card.className = 'ed-dp-catcard';
+        const rowsHtml = catPages.length
+          ? catPages.map((p, pi) => `
+            <div class="ed-dp-catpage">
+              <div class="ed-dp-move">
+                <button type="button" class="secondary outline" data-cpg-up="${escHtml(cat.id)}|${escHtml(p.slug)}" ${pi === 0 ? 'disabled' : ''} title="Move up">▲</button>
+                <button type="button" class="secondary outline" data-cpg-dn="${escHtml(cat.id)}|${escHtml(p.slug)}" ${pi === catPages.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
+              </div>
               <div class="ed-dp-info">
                 <strong>${escHtml(p.title)}</strong>
                 <code>/${escHtml(p.slug)}</code>
               </div>
-              <select class="ed-dp-catsel" data-pg-idx="${idx}" aria-label="Placement for ${escHtml(p.title)}">${opts}</select>
-            `;
-            pagesWrap.appendChild(row);
-          });
-        }
-      }
+              <button type="button" class="secondary outline ed-dp-cpgrem" data-cpg-rem="${escHtml(p.slug)}" title="Remove from this category">Remove</button>
+            </div>
+          `).join('')
+          : '<p class="muted ed-dp-empty">No pages in this category yet.</p>';
+
+        const addOpts = available.length
+          ? `<option value="">+ Add page to ${escHtml(cat.name)}...</option>` +
+            available.map((p) => `<option value="${escHtml(p.slug)}">${escHtml(p.title)} (/${escHtml(p.slug)})</option>`).join('')
+          : `<option value="">All public pages are already assigned</option>`;
+
+        card.innerHTML = `
+          <div class="ed-dp-catrow">
+            <div class="ed-dp-move">
+              <button type="button" class="secondary outline" data-cat-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move category up">▲</button>
+              <button type="button" class="secondary outline" data-cat-dn="${idx}" ${idx === dpState.cats.length - 1 ? 'disabled' : ''} title="Move category down">▼</button>
+            </div>
+            <input type="text" class="ed-dp-catname" data-cat-idx="${idx}" value="${escHtml(cat.name)}" maxlength="60">
+            <button type="button" class="danger ed-dp-catdel" data-cat-del="${idx}">Remove Category</button>
+          </div>
+          <div class="ed-dp-catpages">${rowsHtml}</div>
+          <div class="ed-dp-catpick">
+            <select class="ed-dp-addpage" data-cat-id="${escHtml(cat.id)}" ${available.length ? '' : 'disabled'}>${addOpts}</select>
+          </div>
+        `;
+        catsWrap.appendChild(card);
+      });
     }
 
     async function loadSettings() {
       msgEl.hidden = true;
-      pagesWrap.textContent = 'Loading Data Pool pages...';
+      if (catsWrap) catsWrap.textContent = 'Loading Data Pool pages...';
       try {
         const headers = {};
         const token = getAdminToken();
@@ -410,8 +369,6 @@
 
         const s = data.settings || {};
         const rawPages = data.pages || [];
-        const hiddenSlugs = new Set(s.hiddenSlugs || []);
-        dpState.hiddenSections = new Set(s.hiddenSections || []);
         dpState.cats = Array.isArray(s.categories)
           ? s.categories.map((c, i) => ({
             id: String(c.id || c.name || `cat-${i}`),
@@ -441,7 +398,7 @@
             slug: p.slug,
             title: p.title,
             section: p.section,
-            catId: hiddenSlugs.has(p.slug) ? '__hide__' : (catForSlug.get(p.slug) || ''),
+            catId: catForSlug.get(p.slug) || '',
           });
         }
         const rest = rawPages
@@ -452,22 +409,14 @@
             slug: p.slug,
             title: p.title,
             section: p.section,
-            catId: hiddenSlugs.has(p.slug) ? '__hide__' : '',
+            catId: '',
           });
         }
         dpState.pages = mergedPages;
 
-        const sections = Array.from(new Set(rawPages.map((p) => p.section))).sort();
-        secWrap.innerHTML = sections.map((sec) => `
-          <label class="ed-job-check">
-            <input type="checkbox" data-dp-hide-sec="${escHtml(sec)}" ${dpState.hiddenSections.has(sec) ? 'checked' : ''}>
-            <span>Hide ${escHtml(sec.toUpperCase())}</span>
-          </label>
-        `).join('') || '<span class="muted">No sections</span>';
-
         renderDpEditors();
       } catch (err) {
-        pagesWrap.textContent = '';
+        if (catsWrap) catsWrap.textContent = '';
         msgEl.textContent = err instanceof Error ? err.message : 'Failed to load Data Pool settings.';
         msgEl.dataset.kind = 'err';
         msgEl.hidden = false;
@@ -547,30 +496,6 @@
       if (dpState.cats[i]) dpState.cats[i].name = inp.value;
     });
 
-    pagesWrap?.addEventListener('click', (e) => {
-      const up = e.target.closest('[data-pg-up]');
-      if (up) {
-        const i = Number(up.dataset.pgUp);
-        if (i > 0) [dpState.pages[i - 1], dpState.pages[i]] = [dpState.pages[i], dpState.pages[i - 1]];
-        renderDpEditors();
-        return;
-      }
-      const dn = e.target.closest('[data-pg-dn]');
-      if (dn) {
-        const i = Number(dn.dataset.pgDn);
-        if (i < dpState.pages.length - 1) [dpState.pages[i], dpState.pages[i + 1]] = [dpState.pages[i + 1], dpState.pages[i]];
-        renderDpEditors();
-      }
-    });
-
-    pagesWrap?.addEventListener('change', (e) => {
-      const sel = e.target.closest('.ed-dp-catsel');
-      if (!sel) return;
-      const i = Number(sel.dataset.pgIdx);
-      if (dpState.pages[i]) dpState.pages[i].catId = sel.value;
-      renderDpEditors();
-    });
-
     const setOpen = (open) => {
       panel.hidden = !open;
       openBtn.setAttribute('aria-expanded', String(open));
@@ -588,14 +513,6 @@
       msgEl.hidden = true;
 
       try {
-        const hiddenSections = Array.from(
-          panel.querySelectorAll('input[data-dp-hide-sec]:checked')
-        ).map((el) => el.getAttribute('data-dp-hide-sec'));
-
-        const hiddenSlugs = dpState.pages
-          .filter((p) => p.catId === '__hide__')
-          .map((p) => p.slug);
-
         const categories = dpState.cats
           .map((c) => ({
             id: c.id,
@@ -616,8 +533,8 @@
           body: JSON.stringify({
             priorityLabel: 'DATA POOL // PRIORITY SHARDS',
             prioritySlugs: [],
-            hiddenSlugs,
-            hiddenSections,
+            hiddenSlugs: [],
+            hiddenSections: [],
             categories,
           }),
         });
