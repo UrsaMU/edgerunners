@@ -3135,9 +3135,23 @@ article#main-db.dash-browser {
 }
 
 /* ── Admin & Public Menu Editor + Flex Order ─────────────────────────────── */
-.top-primary {
-  display: flex !important;
-  align-items: center;
+@media (min-width: 901px) {
+  .top-primary {
+    display: flex !important;
+    align-items: center;
+  }
+}
+
+@media (max-width: 900px) {
+  .ed-adm-ubtn {
+    padding: 3px 8px !important;
+  }
+  .ed-adm-ubtn .top-user {
+    display: inline-flex !important;
+  }
+  .ed-adm-ubtn .top-user-name {
+    display: none !important;
+  }
 }
 
 .side-nav-list[aria-label="Primary sections"] {
