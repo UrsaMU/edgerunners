@@ -8,6 +8,7 @@ import {
   renderCharacterSheetPage,
   renderChargenPage,
   renderDeckPage,
+  renderHelpPage,
   renderHomePage,
   renderJobsPage,
   renderMessagesPage,
@@ -71,6 +72,9 @@ async function pageHandler(
   if (path === "/deck") return renderDeckPage(user);
   if (path === "/messages") return renderMessagesPage(user);
   if (path === "/jobs" || path === "/requests") return renderJobsPage(user);
+  if (path === "/help" || path.startsWith("/help/")) {
+    return await renderHelpPage(path, user, url);
+  }
 
   return new Response("Not Found", { status: 404 });
 }
@@ -155,6 +159,7 @@ export const edgerunnersFePlugin: IPlugin = {
       "/messages",
       "/jobs",
       "/requests",
+      "/help",
     ];
     for (const r of routes) {
       registerPluginRoute(r, pageHandler);

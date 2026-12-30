@@ -1,5 +1,6 @@
 import { join, SEPARATOR } from "@std/path";
 import { dbojs, getConfig } from "@ursamu/mush";
+import { helpRegistry } from "jsr:@ursamu/help@^1.2.1";
 import { getNote } from "@ursamu/notes";
 import { type FeUser, isApprovedCpr, safeNextUrl } from "./auth.ts";
 import { esc, renderShell } from "./shell.ts";
@@ -1334,6 +1335,151 @@ export function renderMessagesPage(user: FeUser | null): Response {
       mode: "app",
       path: "/messages",
       user,
+      bodyHtml,
+    }),
+  );
+}
+
+export async function renderHelpPage(
+  path: string,
+  user: FeUser | null,
+  url: URL,
+): Promise<Response> {
+  const allTopics = await helpRegistry.all();
+  const visible = allTopics.filter((t) => {
+    if (!t.name?.trim()) return false;
+    if (!user?.isStaff && String(t.section || "").toLowerCase() === "admin") {
+      return false;
+    }
+    return true;
+  });
+
+  const secCounts = new Map<string, number>();
+  for (const t of visible) {
+    const sec = String(t.section || "general").toLowerCase();
+    secCounts.set(sec, (secCounts.get(sec) || 0) + 1);
+  }
+  const sortedSections = [...secCounts.keys()].sort((a, b) => a.localeCompare(b));
+
+  const activeSec = (url.searchParams.get("section") || "").trim().toLowerCase();
+  const q = (url.searchParams.get("q") || url.searchParams.get("search") || "").trim();
+
+  const sidebarHtml = `<div class="portlet">
+    <h3>HELP // SECTIONS</h3>
+    <ul>
+      <li${!activeSec && path === "/help" ? ' class="selected"' : ""}><a href="/help">All Topics (${visible.length})</a></li>
+      ${
+    sortedSections.map((sec) => {
+      const cnt = secCounts.get(sec) || 0;
+      const sel = activeSec === sec ? ' class="selected"' : "";
+      return `<li${sel}><a href="/help?section=${encodeURIComponent(sec)}">${esc(sec.toUpperCase())} (${cnt})</a></li>`;
+    }).join("")
+  }
+    </ul>
+  </div>`;
+
+  if (path !== "/help" && path.startsWith("/help/")) {
+    const rawName = decodeURIComponent(path.slice("/help/".length)).trim();
+    const topic = visible.find((t) => t.name.toLowerCase() === rawName.toLowerCase()) ||
+      await helpRegistry.lookup(rawName);
+    if (!topic || (!user?.isStaff && String(topic.section || "").toLowerCase() === "admin")) {
+      return htmlRes(
+        renderShell({
+          title: "Help Topic Not Found",
+          mode: "wiki",
+          path,
+          user,
+          sidebarHtml,
+          wikiTitle: "HELP // NOT FOUND",
+          bodyHtml: `<div class="dp-section"><p>No help topic named <code>${esc(rawName)}</code> was found.</p><p><a class="ed-help-back" href="/help">&lsaquo; Back to Help Index</a></p></div>`,
+        }),
+        404,
+      );
+    }
+
+    const sec = String(topic.section || "general").toUpperCase();
+    const src = String(topic.source || "command").toUpperCase();
+    const bodyHtml = `<div class="ed-help-meta">
+        <a class="ed-help-back" href="/help">&lsaquo; Help Index</a>
+        <a class="ed-help-pill" href="/help?section=${encodeURIComponent(String(topic.section || "general").toLowerCase())}">${esc(sec)}</a>
+        <span class="ed-help-pill muted">${esc(src)}</span>
+      </div>
+      <pre class="ed-help-pre">${esc(topic.content || "")}</pre>`;
+
+    return htmlRes(
+      renderShell({
+        title: `${topic.name} — Help`,
+        mode: "wiki",
+        path,
+        user,
+        sidebarHtml,
+        wikiTitle: topic.name,
+        wikiEditHref: user?.isStaff
+          ? `/admin/help/${encodeURIComponent(topic.name)}`
+          : undefined,
+        bodyHtml,
+      }),
+    );
+  }
+
+  let filtered = visible;
+  if (activeSec) {
+    filtered = filtered.filter((t) =>
+      String(t.section || "general").toLowerCase() === activeSec
+    );
+  }
+  if (q) {
+    const ql = q.toLowerCase();
+    filtered = filtered.filter((t) =>
+      `${t.name} ${t.section} ${(t.tags || []).join(" ")} ${t.content || ""}`
+        .toLowerCase()
+        .includes(ql)
+    );
+  }
+  filtered.sort((a, b) => a.name.localeCompare(b.name));
+
+  const headerLabel = q
+    ? `HELP // SEARCH: "${esc(q)}" (${filtered.length})`
+    : activeSec
+    ? `HELP // ${esc(activeSec.toUpperCase())} (${filtered.length})`
+    : `HELP // COMMAND & SYSTEM INDEX (${filtered.length})`;
+
+  const cardsHtml = filtered.length
+    ? filtered.map((t) => {
+      const firstLine = String(t.content || "")
+        .split("\n")
+        .map((l) => l.trim())
+        .find((l) => l.length > 0) || "";
+      const excerpt = firstLine.length > 110
+        ? `${firstLine.slice(0, 107)}...`
+        : firstLine;
+      return `<a class="dp-card" href="/help/${encodeURIComponent(t.name)}">
+        <div class="dp-card-body">
+          <div class="dp-card-title">${esc(t.name)}</div>
+          ${excerpt ? `<p class="dp-card-excerpt">${esc(excerpt)}</p>` : ""}
+        </div>
+        <div class="dp-card-foot">
+          <span>${esc(String(t.section || "general").toUpperCase())}</span>
+          <em>${esc(String(t.source || "command").toUpperCase())}</em>
+        </div>
+      </a>`;
+    }).join("")
+    : `<p>No matching help topics found. <a href="/help">Reset filter</a></p>`;
+
+  const bodyHtml = `<div class="dp-section">
+    <div class="dp-sec-label">${headerLabel}</div>
+    <div class="dp-cards">${cardsHtml}</div>
+  </div>`;
+
+  return htmlRes(
+    renderShell({
+      title: activeSec ? `Help: ${activeSec}` : "Help",
+      mode: "wiki",
+      path: "/help",
+      user,
+      sidebarHtml,
+      wikiTitle: "NET // HELP DATABASE",
+      wikiEditHref: user?.isStaff ? "/admin/help" : undefined,
       bodyHtml,
     }),
   );

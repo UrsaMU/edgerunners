@@ -3420,3 +3420,53 @@ header.is-stuck #udrop {
 .ed-jobs .wikitable tbody tr[data-href] {
   cursor: pointer;
 }
+
+.ed-help-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.ed-help-back,
+.ed-help-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  font: 700 11px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--c);
+  background: rgba(0, 240, 255, 0.08);
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+}
+
+.ed-help-back:hover,
+.ed-help-pill:hover {
+  background: rgba(0, 240, 255, 0.22);
+  color: #fff;
+}
+
+.ed-help-pill.muted {
+  color: var(--y);
+  border-color: rgba(252, 238, 10, 0.45);
+  background: rgba(252, 238, 10, 0.08);
+}
+
+.ed-help-pre {
+  margin: 0;
+  padding: 16px 18px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: 13px/1.65 var(--mono);
+  color: #dbe8f5;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+    rgba(5, 8, 16, 0.92);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  border-left: 3px solid var(--y);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
