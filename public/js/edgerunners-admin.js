@@ -1426,6 +1426,7 @@
   let cachedMenuSettings = null;
   let cachedMenuDefaults = null;
   let menuFetchStarted = false;
+  let menuConfigVersion = 0;
 
   function adminHrefToId(href) {
     const clean = String(href || '').split('?')[0].split('#')[0].replace(/\/+$/, '');
@@ -1443,10 +1444,12 @@
     const byId = new Map();
     list.forEach((item, idx) => byId.set(item.id, { item, idx }));
 
+    const ver = String(menuConfigVersion);
     const topNav = document.querySelector('.top-primary');
     const sideNav = document.querySelector('.side-nav-list[aria-label="Primary sections"]');
 
-    if (topNav) {
+    if (topNav && topNav.dataset.edMenuVer !== ver) {
+      topNav.dataset.edMenuVer = ver;
       topNav.querySelectorAll('.ed-adm-custom-nav').forEach((el) => el.remove());
       const tabs = Array.from(topNav.children).filter((el) => el.tagName === 'A');
       tabs.forEach((tab) => {
@@ -1459,7 +1462,9 @@
         tab.style.order = String(entry.idx + 1);
         tab.style.display = (entry.item.enabled === false && id !== 'settings') ? 'none' : '';
         const lbl = tab.querySelector('.top-tab-label');
-        if (lbl && entry.item.label) lbl.textContent = entry.item.label;
+        if (lbl && entry.item.label && lbl.textContent !== entry.item.label) {
+          lbl.textContent = entry.item.label;
+        }
       });
       list.forEach((item, idx) => {
         if (!item.href || item.enabled === false) return;
@@ -1475,7 +1480,8 @@
       });
     }
 
-    if (sideNav) {
+    if (sideNav && sideNav.dataset.edMenuVer !== ver) {
+      sideNav.dataset.edMenuVer = ver;
       sideNav.querySelectorAll('.ed-adm-custom-nav').forEach((el) => el.remove());
       const items = Array.from(sideNav.children).filter((el) => el.tagName === 'LI');
       items.forEach((li) => {
@@ -1489,7 +1495,9 @@
         li.style.order = String(entry.idx + 1);
         li.style.display = (entry.item.enabled === false && id !== 'settings') ? 'none' : '';
         const title = li.querySelector('.side-nav-title');
-        if (title && entry.item.label) title.textContent = entry.item.label;
+        if (title && entry.item.label && title.textContent !== entry.item.label) {
+          title.textContent = entry.item.label;
+        }
       });
       list.forEach((item, idx) => {
         if (!item.href || item.enabled === false) return;
@@ -1512,7 +1520,8 @@
     }
 
     const admDropList = document.querySelector('.ed-adm-ulist');
-    if (admDropList && Array.isArray(cachedMenuSettings.adminUserMenu)) {
+    if (admDropList && admDropList.dataset.edMenuVer !== ver && Array.isArray(cachedMenuSettings.adminUserMenu)) {
+      admDropList.dataset.edMenuVer = ver;
       const userName = (document.querySelector('.ed-adm-nm')?.textContent || 'Staff').trim();
       const sheetHref = `/characters/${encodeURIComponent(userName)}`;
       admDropList.innerHTML = '';
@@ -1548,6 +1557,7 @@
       if (res.ok && data.ok && data.settings) {
         cachedMenuSettings = data.settings;
         cachedMenuDefaults = data.defaults || null;
+        menuConfigVersion += 1;
         applyAdminMenuConfig();
       }
     } catch {
@@ -2079,6 +2089,7 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
         cachedMenuSettings = data.settings;
+        menuConfigVersion += 1;
         state = {
           publicMenu: (data.settings.publicMenu || []).map((x) => ({ ...x })),
           adminMenu: mergeDetectedAdminTabs(data.settings.adminMenu || []),
