@@ -254,25 +254,19 @@
       panel.setAttribute('aria-label', 'Data Pool settings');
       panel.innerHTML = `
         <div class="ed-job-head">
-          <h2 class="ed-job-title">Data Pool Settings (Public Pages)</h2>
+          <h2 class="ed-job-title">Data Pool Setup (Public Pages)</h2>
           <button type="button" class="ed-job-close" aria-label="Close Data Pool settings">Close</button>
         </div>
         <form class="ed-job-form">
-          <div class="ed-dp-sec-wrap">
-            <div class="ed-dp-subhd">Categories (Order &amp; Names)</div>
-            <div class="ed-dp-catadd">
-              <input type="text" class="ed-dp-newcat" placeholder="New category (e.g. NIGHT CITY, LOCATIONS, RULES)" maxlength="60">
-              <button type="button" class="secondary outline ed-dp-addcat">+ Add Category</button>
-            </div>
-            <div class="ed-dp-cats"></div>
+          <p class="muted ed-dp-lead">Create categories, move pages into them, and use ▲ ▼ to set the exact order shown in the Data Pool menu and hub.</p>
+          <div class="ed-dp-catadd">
+            <input type="text" class="ed-dp-newcat" placeholder="New category name (e.g. NIGHT CITY, LOCATIONS, RULES)" maxlength="60">
+            <button type="button" class="primary ed-dp-addcat">+ Add Category</button>
           </div>
+          <div class="ed-dp-groups">Loading Data Pool pages...</div>
           <div class="ed-dp-sec-wrap">
-            <div class="ed-dp-subhd">Hide Entire Default Sections</div>
+            <div class="ed-dp-subhd">Hide Unassigned Default Folders</div>
             <div class="ed-dp-sections"></div>
-          </div>
-          <div class="ed-dp-sec-wrap">
-            <div class="ed-dp-subhd">Public Pages (Assign Category &amp; Order)</div>
-            <div class="ed-dp-pages">Loading Data Pool pages...</div>
           </div>
           <div class="ed-job-foot">
             <a class="ed-dp-preview" href="/wiki" target="_blank" rel="noopener">Open Data Pool &gt;&gt;</a>
@@ -290,9 +284,8 @@
     const form = panel.querySelector('.ed-job-form');
     const newCatInp = panel.querySelector('.ed-dp-newcat');
     const addCatBtn = panel.querySelector('.ed-dp-addcat');
-    const catsWrap = panel.querySelector('.ed-dp-cats');
+    const groupsWrap = panel.querySelector('.ed-dp-groups');
     const secWrap = panel.querySelector('.ed-dp-sections');
-    const pagesWrap = panel.querySelector('.ed-dp-pages');
     const msgEl = panel.querySelector('.ed-job-msg');
     const submitBtn = panel.querySelector('.ed-job-submit');
 
@@ -306,63 +299,113 @@
       return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     }
 
-    function renderDpEditors() {
-      if (catsWrap) {
-        catsWrap.innerHTML = '';
-        if (!dpState.cats.length) {
-          catsWrap.innerHTML = '<p class="muted">No custom categories yet. Pages group by default folder unless assigned.</p>';
-        } else {
-          dpState.cats.forEach((cat, idx) => {
-            const row = document.createElement('div');
-            row.className = 'ed-dp-catrow';
-            row.innerHTML = `
-              <div class="ed-dp-move">
-                <button type="button" class="secondary outline" data-cat-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move up">▲</button>
-                <button type="button" class="secondary outline" data-cat-dn="${idx}" ${idx === dpState.cats.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
-              </div>
-              <input type="text" class="ed-dp-catname" data-cat-idx="${idx}" value="${escHtml(cat.name)}" maxlength="60">
-              <button type="button" class="danger ed-dp-catdel" data-cat-del="${idx}">Remove</button>
-            `;
-            catsWrap.appendChild(row);
-          });
-        }
-      }
+    function movePageWithinBucket(slug, bucketId, dir) {
+      const bucketIdx = [];
+      dpState.pages.forEach((p, i) => {
+        if (p.catId === bucketId) bucketIdx.push(i);
+      });
+      const pos = bucketIdx.findIndex((i) => dpState.pages[i].slug === slug);
+      const swapPos = pos + dir;
+      if (pos < 0 || swapPos < 0 || swapPos >= bucketIdx.length) return;
+      const a = bucketIdx[pos];
+      const b = bucketIdx[swapPos];
+      [dpState.pages[a], dpState.pages[b]] = [dpState.pages[b], dpState.pages[a]];
+    }
 
-      if (pagesWrap) {
-        pagesWrap.innerHTML = '';
-        if (!dpState.pages.length) {
-          pagesWrap.innerHTML = '<p class="muted">No public wiki pages found.</p>';
+    function renderPageRow(p, bucketId, idxInBucket, bucketLen) {
+      const opts = [
+        `<option value=""${p.catId === '' ? ' selected' : ''}>Default (${escHtml(p.section)})</option>`,
+        ...dpState.cats.map((c) =>
+          `<option value="${escHtml(c.id)}"${p.catId === c.id ? ' selected' : ''}>${escHtml(c.name)}</option>`
+        ),
+        `<option value="__hide__"${p.catId === '__hide__' ? ' selected' : ''}>Hidden</option>`,
+      ].join('');
+      const row = document.createElement('div');
+      row.className = 'ed-dp-row';
+      row.innerHTML = `
+        <div class="ed-dp-move">
+          <button type="button" class="secondary outline" data-pg-up="${escHtml(p.slug)}" data-bucket="${escHtml(bucketId)}" ${idxInBucket === 0 ? 'disabled' : ''} title="Move up">▲</button>
+          <button type="button" class="secondary outline" data-pg-dn="${escHtml(p.slug)}" data-bucket="${escHtml(bucketId)}" ${idxInBucket === bucketLen - 1 ? 'disabled' : ''} title="Move down">▼</button>
+        </div>
+        <div class="ed-dp-info">
+          <strong>${escHtml(p.title)}</strong>
+          <code>/${escHtml(p.slug)}</code>
+        </div>
+        <select class="ed-dp-catsel" data-pg-slug="${escHtml(p.slug)}" aria-label="Category for ${escHtml(p.title)}">${opts}</select>
+      `;
+      return row;
+    }
+
+    function renderDpEditors() {
+      if (!groupsWrap) return;
+      groupsWrap.innerHTML = '';
+
+      // 1. Custom categories (each with its own pages inside)
+      dpState.cats.forEach((cat, cIdx) => {
+        const card = document.createElement('div');
+        card.className = 'ed-dp-card';
+        const items = dpState.pages.filter((p) => p.catId === cat.id);
+        card.innerHTML = `
+          <div class="ed-dp-card-head">
+            <div class="ed-dp-move">
+              <button type="button" class="secondary outline" data-cat-up="${cIdx}" ${cIdx === 0 ? 'disabled' : ''} title="Move category up">▲</button>
+              <button type="button" class="secondary outline" data-cat-dn="${cIdx}" ${cIdx === dpState.cats.length - 1 ? 'disabled' : ''} title="Move category down">▼</button>
+            </div>
+            <input type="text" class="ed-dp-catname" data-cat-idx="${cIdx}" value="${escHtml(cat.name)}" maxlength="60" aria-label="Category name">
+            <span class="ed-dp-count">${items.length} page${items.length === 1 ? '' : 's'}</span>
+            <button type="button" class="danger ed-dp-catdel" data-cat-del="${cIdx}">Remove</button>
+          </div>
+          <div class="ed-dp-card-list"></div>
+        `;
+        const listEl = card.querySelector('.ed-dp-card-list');
+        if (!items.length) {
+          listEl.innerHTML = '<p class="muted ed-dp-empty">No pages assigned yet — pick this category in the dropdown on any page below.</p>';
         } else {
-          dpState.pages.forEach((p, idx) => {
-            const row = document.createElement('div');
-            row.className = 'ed-dp-row';
-            const opts = [
-              `<option value=""${p.catId === '' ? ' selected' : ''}>Default (${escHtml(p.section)})</option>`,
-              ...dpState.cats.map((c) =>
-                `<option value="${escHtml(c.id)}"${p.catId === c.id ? ' selected' : ''}>${escHtml(c.name)}</option>`
-              ),
-              `<option value="__hide__"${p.catId === '__hide__' ? ' selected' : ''}>Hidden from Data Pool</option>`,
-            ].join('');
-            row.innerHTML = `
-              <div class="ed-dp-move">
-                <button type="button" class="secondary outline" data-pg-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move up">▲</button>
-                <button type="button" class="secondary outline" data-pg-dn="${idx}" ${idx === dpState.pages.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
-              </div>
-              <div class="ed-dp-info">
-                <strong>${escHtml(p.title)}</strong>
-                <code>/${escHtml(p.slug)}</code>
-              </div>
-              <select class="ed-dp-catsel" data-pg-idx="${idx}" aria-label="Category for ${escHtml(p.title)}">${opts}</select>
-            `;
-            pagesWrap.appendChild(row);
-          });
+          items.forEach((p, idx) => listEl.appendChild(renderPageRow(p, cat.id, idx, items.length)));
         }
+        groupsWrap.appendChild(card);
+      });
+
+      // 2. Unassigned / Default public pages
+      const unassigned = dpState.pages.filter((p) => p.catId === '');
+      const defCard = document.createElement('div');
+      defCard.className = 'ed-dp-card ed-dp-card-def';
+      defCard.innerHTML = `
+        <div class="ed-dp-card-head">
+          <strong class="ed-dp-card-title">UNASSIGNED // DEFAULT FOLDERS</strong>
+          <span class="ed-dp-count">${unassigned.length} page${unassigned.length === 1 ? '' : 's'}</span>
+        </div>
+        <div class="ed-dp-card-list"></div>
+      `;
+      const defList = defCard.querySelector('.ed-dp-card-list');
+      if (!unassigned.length) {
+        defList.innerHTML = '<p class="muted ed-dp-empty">All public pages are assigned to a category or hidden.</p>';
+      } else {
+        unassigned.forEach((p, idx) => defList.appendChild(renderPageRow(p, '', idx, unassigned.length)));
+      }
+      groupsWrap.appendChild(defCard);
+
+      // 3. Hidden pages (if any)
+      const hidden = dpState.pages.filter((p) => p.catId === '__hide__');
+      if (hidden.length) {
+        const hidCard = document.createElement('div');
+        hidCard.className = 'ed-dp-card ed-dp-card-hid';
+        hidCard.innerHTML = `
+          <div class="ed-dp-card-head">
+            <strong class="ed-dp-card-title">HIDDEN FROM DATA POOL</strong>
+            <span class="ed-dp-count">${hidden.length} page${hidden.length === 1 ? '' : 's'}</span>
+          </div>
+          <div class="ed-dp-card-list"></div>
+        `;
+        const hidList = hidCard.querySelector('.ed-dp-card-list');
+        hidden.forEach((p, idx) => hidList.appendChild(renderPageRow(p, '__hide__', idx, hidden.length)));
+        groupsWrap.appendChild(hidCard);
       }
     }
 
     async function loadSettings() {
       msgEl.hidden = true;
-      pagesWrap.textContent = 'Loading Data Pool pages...';
+      if (groupsWrap) groupsWrap.textContent = 'Loading Data Pool pages...';
       try {
         const headers = {};
         const token = getAdminToken();
@@ -430,7 +473,7 @@
 
         renderDpEditors();
       } catch (err) {
-        pagesWrap.textContent = '';
+        if (groupsWrap) groupsWrap.textContent = '';
         msgEl.textContent = err instanceof Error ? err.message : 'Failed to load Data Pool settings.';
         msgEl.dataset.kind = 'err';
         msgEl.hidden = false;
@@ -446,60 +489,59 @@
       renderDpEditors();
     });
 
-    catsWrap?.addEventListener('click', (e) => {
-      const up = e.target.closest('[data-cat-up]');
-      if (up) {
-        const i = Number(up.dataset.catUp);
+    groupsWrap?.addEventListener('click', (e) => {
+      const catUp = e.target.closest('[data-cat-up]');
+      if (catUp) {
+        const i = Number(catUp.dataset.catUp);
         if (i > 0) [dpState.cats[i - 1], dpState.cats[i]] = [dpState.cats[i], dpState.cats[i - 1]];
         renderDpEditors();
         return;
       }
-      const dn = e.target.closest('[data-cat-dn]');
-      if (dn) {
-        const i = Number(dn.dataset.catDn);
+      const catDn = e.target.closest('[data-cat-dn]');
+      if (catDn) {
+        const i = Number(catDn.dataset.catDn);
         if (i < dpState.cats.length - 1) [dpState.cats[i], dpState.cats[i + 1]] = [dpState.cats[i + 1], dpState.cats[i]];
         renderDpEditors();
         return;
       }
-      const del = e.target.closest('[data-cat-del]');
-      if (del) {
-        const i = Number(del.dataset.catDel);
+      const catDel = e.target.closest('[data-cat-del]');
+      if (catDel) {
+        const i = Number(catDel.dataset.catDel);
         const removed = dpState.cats.splice(i, 1)[0];
         if (removed) {
           dpState.pages.forEach((p) => { if (p.catId === removed.id) p.catId = ''; });
         }
         renderDpEditors();
+        return;
+      }
+      const pgUp = e.target.closest('[data-pg-up]');
+      if (pgUp) {
+        movePageWithinBucket(pgUp.dataset.pgUp, pgUp.dataset.bucket ?? '', -1);
+        renderDpEditors();
+        return;
+      }
+      const pgDn = e.target.closest('[data-pg-dn]');
+      if (pgDn) {
+        movePageWithinBucket(pgDn.dataset.pgDn, pgDn.dataset.bucket ?? '', 1);
+        renderDpEditors();
       }
     });
 
-    catsWrap?.addEventListener('input', (e) => {
+    groupsWrap?.addEventListener('input', (e) => {
       const inp = e.target.closest('.ed-dp-catname');
       if (!inp) return;
       const i = Number(inp.dataset.catIdx);
       if (dpState.cats[i]) dpState.cats[i].name = inp.value;
     });
 
-    pagesWrap?.addEventListener('click', (e) => {
-      const up = e.target.closest('[data-pg-up]');
-      if (up) {
-        const i = Number(up.dataset.pgUp);
-        if (i > 0) [dpState.pages[i - 1], dpState.pages[i]] = [dpState.pages[i], dpState.pages[i - 1]];
-        renderDpEditors();
-        return;
-      }
-      const dn = e.target.closest('[data-pg-dn]');
-      if (dn) {
-        const i = Number(dn.dataset.pgDn);
-        if (i < dpState.pages.length - 1) [dpState.pages[i], dpState.pages[i + 1]] = [dpState.pages[i + 1], dpState.pages[i]];
-        renderDpEditors();
-      }
-    });
-
-    pagesWrap?.addEventListener('change', (e) => {
+    groupsWrap?.addEventListener('change', (e) => {
       const sel = e.target.closest('.ed-dp-catsel');
       if (!sel) return;
-      const i = Number(sel.dataset.pgIdx);
-      if (dpState.pages[i]) dpState.pages[i].catId = sel.value;
+      const pg = dpState.pages.find((p) => p.slug === sel.dataset.pgSlug);
+      if (pg) {
+        pg.catId = sel.value;
+        renderDpEditors();
+      }
     });
 
     const setOpen = (open) => {

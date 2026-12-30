@@ -1112,6 +1112,72 @@ button.danger:hover, .btn-danger:hover {
   max-width: 210px;
 }
 
+.ed-dp-lead {
+  margin: 0 0 12px !important;
+  font-size: 12px;
+}
+
+.ed-dp-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.ed-dp-card {
+  padding: 10px 12px;
+  background: rgba(5, 8, 16, 0.85);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  border-left: 3px solid #00f0ff;
+}
+
+.ed-dp-card-def {
+  border-left-color: #7693ad;
+}
+
+.ed-dp-card-hid {
+  border-left-color: #ff2a6d;
+  opacity: 0.85;
+}
+
+.ed-dp-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ed-dp-card-head input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.ed-dp-card-title {
+  flex: 1 1 auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #00f0ff;
+}
+
+.ed-dp-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #7693ad;
+}
+
+.ed-dp-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ed-dp-empty {
+  margin: 0;
+  font-size: 12px;
+}
+
 .ed-wm-items li {
   display: flex;
   align-items: center;
