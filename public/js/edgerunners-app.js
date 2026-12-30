@@ -286,6 +286,7 @@
     };
 
     const stripAnsi = (s) => String(s || '').replace(/\x1b\[[0-9;]*m/g, '');
+    const stripMush = (s) => stripAnsi(s).replace(/%c[a-zA-Z]|%x[a-zA-Z]|<#[0-9a-fA-F]{6}>|%[nrtbR]/g, '').trim();
     const nowHM = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
     let chr = {};
@@ -294,15 +295,16 @@
 
     const AV_MAP = new Map();
     const avSet = (name, url) => {
-      if (name && url) AV_MAP.set(String(name).toLowerCase(), String(url));
+      const k = stripMush(name).toLowerCase();
+      if (k && url) AV_MAP.set(k, String(url));
     };
-    const avGet = (name) => AV_MAP.get(String(name || '').toLowerCase()) || '';
+    const avGet = (name) => AV_MAP.get(stripMush(name).toLowerCase()) || '';
     if (chr.avatar) avSet(meHandle(), chr.avatar);
 
     const mkAv = (name) => {
       const av = mk('span', 'er-cav');
       av.setAttribute('aria-hidden', 'true');
-      const initials = String(name || '??').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'ER';
+      const initials = stripMush(name || '??').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'ER';
       const url = avGet(name);
       if (/^(\/|https?:\/\/)/i.test(url)) {
         av.classList.add('has-img');
@@ -396,12 +398,14 @@
       if (!el || el.nodeType !== 1) return el;
       const d = el.dataset;
       const from = d.from || '';
-      const mine = el.classList.contains('mine') || (!!from && from.toLowerCase() === meHandle().toLowerCase());
+      const plainFrom = stripMush(from);
+      const mine = el.classList.contains('mine') || (!!plainFrom && plainFrom.toLowerCase() === meHandle().toLowerCase());
       if (el.matches('.er-say, .er-msg')) {
         el.classList.toggle('mine', mine);
         const nodes = [...el.childNodes];
         el.textContent = '';
-        const who = mk('span', 'er-who', mine ? 'You' : from);
+        const who = mk('span', 'er-who');
+        who.innerHTML = mine ? 'You' : mushToHtml(from);
         if (d.time) who.append(mk('small', '', d.time));
         el.append(mkAv(mine ? meHandle() : from), who);
         const b = mk('div', 'er-b'), bt = mk('div', 'er-bt');
@@ -409,11 +413,19 @@
       } else if (el.matches('.er-pose')) {
         el.classList.toggle('mine', mine);
         const first = el.firstChild;
-        if (first && first.nodeType === 3 && from && first.textContent.startsWith(from)) {
-          first.textContent = first.textContent.slice(from.length);
+        if (first && first.nodeType === 3 && from) {
+          if (first.textContent.startsWith(from)) {
+            first.textContent = first.textContent.slice(from.length);
+          } else if (plainFrom && first.textContent.startsWith(plainFrom)) {
+            first.textContent = first.textContent.slice(plainFrom.length);
+          }
         }
         const pb = mk('div', 'er-pb');
-        if (from) pb.append(mk('span', 'er-pn', from));
+        if (from) {
+          const pn = mk('span', 'er-pn');
+          pn.innerHTML = mushToHtml(from);
+          pb.append(pn);
+        }
         pb.append(...el.childNodes);
         el.append(mkAv(mine ? meHandle() : from), pb);
       } else if (el.matches('.er-room')) {
@@ -665,6 +677,7 @@
       const list = Array.isArray(rCh.data) ? rCh.data : (Array.isArray(rCh.data?.channels) ? rCh.data.channels : []);
       const joined = Array.isArray(rMe.data?.user?.channels) ? rMe.data.user.channels : null;
       const isStaff = Boolean(rMe.data?.user?.isStaff);
+      if (rMe.data?.user?.id) PL.myId = String(rMe.data.user.id);
 
       const visibleAvail = list.filter((c) => {
         const lock = String(c.lock || '').toLowerCase();
@@ -741,7 +754,12 @@
       ROOM.description = String(rm.description || '');
       ROOM.here = Array.isArray(r.data.people) ? r.data.people : [];
       ROOM.exits = Array.isArray(r.data.exits) ? r.data.exits : [];
-      ROOM.here.forEach((p) => { if (p.avatar) avSet(p.name, p.avatar); });
+      ROOM.here.forEach((p) => {
+        if (p.avatar) {
+          avSet(p.name, p.avatar);
+          if (p.moniker) avSet(p.moniker, p.avatar);
+        }
+      });
       if (r.data.avatars && typeof r.data.avatars === 'object') {
         Object.entries(r.data.avatars).forEach(([nm, av]) => {
           if (nm && av) avSet(nm, av);
@@ -962,11 +980,11 @@
         const sayC = /^([^:\n]+?)\s+says,?\s*["\u201c]([\s\S]*)["\u201d]$/i.exec(body);
         if (sayC) {
           const who = sayC[1].trim();
-          plPush(k, `<div class="er-say${who.toLowerCase() === meHandle().toLowerCase() ? ' mine' : ''}" data-from="${esc(who)}" data-time="${now}">${esc(sayC[2])}</div>`);
+          plPush(k, `<div class="er-say${stripMush(who).toLowerCase() === meHandle().toLowerCase() ? ' mine' : ''}" data-from="${esc(who)}" data-time="${now}">${esc(sayC[2])}</div>`);
         } else {
           const sp = body.indexOf(' ');
           const who = sp > 0 ? body.slice(0, sp) : chName;
-          plPush(k, `<div class="er-pose${who.toLowerCase() === meHandle().toLowerCase() ? ' mine' : ''}" data-from="${esc(who)}">${esc(body)}</div>`);
+          plPush(k, `<div class="er-pose${stripMush(who).toLowerCase() === meHandle().toLowerCase() ? ' mine' : ''}" data-from="${esc(who)}">${esc(body)}</div>`);
         }
         return;
       }
@@ -1205,7 +1223,9 @@
             if (ui.avatar && !/^\/avatars\//i.test(ui.avatar)) {
               avSet(from, ui.avatar);
             }
-            const mine = from.toLowerCase() === meHandle().toLowerCase();
+            const plainFrom = stripMush(from);
+            const mine = (PL.myId && ui.actorId && String(ui.actorId) === PL.myId) ||
+              plainFrom.toLowerCase() === meHandle().toLowerCase();
             const t = ui.at
               ? new Date(ui.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
               : nowHM();
