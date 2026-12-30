@@ -2,14 +2,15 @@
   "configured": true,
   "priorityLabel": "DATA POOL // PRIORITY SHARDS",
   "prioritySlugs": [],
-  "hiddenSlugs": [
-    "home"
-  ],
-  "hiddenSections": [
-    "commands",
-    "general",
-    "help",
-    "rules"
-  ],
-  "categories": []
+  "hiddenSlugs": [],
+  "hiddenSections": [],
+  "categories": [
+    {
+      "id": "locations-mya7semf",
+      "name": "Locations",
+      "slugs": [
+        "locations/kabuki-market"
+      ]
+    }
+  ]
 }

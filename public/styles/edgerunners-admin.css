@@ -1044,6 +1044,30 @@ button.danger:hover, .btn-danger:hover {
   max-width: none !important;
 }
 
+.tag-list .tag button,
+.tag-list .tag button[type="button"] {
+  background: transparent !important;
+  color: #ff6b9d !important;
+  border: 0 !important;
+  clip-path: none !important;
+  box-shadow: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 4px !important;
+  margin: 0 0 0 4px !important;
+  font-size: 14px !important;
+  line-height: 1 !important;
+  font-weight: 700 !important;
+}
+
+.tag-list .tag button:hover,
+.tag-list .tag button[type="button"]:hover {
+  background: rgba(255, 42, 109, 0.25) !important;
+  color: #ffffff !important;
+  filter: none !important;
+  transform: none !important;
+}
+
 .ed-wiki-view-live {
   display: inline-flex;
   align-items: center;
