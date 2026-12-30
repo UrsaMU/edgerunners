@@ -278,7 +278,7 @@
       return s;
     };
 
-    const ROOM = { id: '', name: 'Night City', area: 'Night City', avatar: '', here: [], exits: [] };
+    const ROOM = { id: '', name: 'Night City', area: 'Night City', avatar: '', here: [], objects: [], exits: [] };
     const PL = {
       mode: 'say',
       cur: 'room',
@@ -643,6 +643,7 @@
       ROOM.avatar = String(rm.avatar || '');
       ROOM.description = String(rm.description || '');
       ROOM.here = Array.isArray(r.data.people) ? r.data.people : [];
+      ROOM.objects = Array.isArray(r.data.objects) ? r.data.objects : [];
       ROOM.exits = Array.isArray(r.data.exits) ? r.data.exits : [];
       ROOM.here.forEach((p) => { if (p.avatar) avSet(p.name, p.avatar); });
       if (r.data.char) {
@@ -833,10 +834,33 @@
           ? descParas.map((p) => `<p>${esc(p)}</p>`).join('')
           : (ROOM.description ? `<p>${esc(ROOM.description)}</p>` : '');
         const imgAttr = /^(\/|https?:\/\/)/i.test(ROOM.avatar) ? ` data-img="${esc(ROOM.avatar)}"` : '';
-        const exHtml = ROOM.exits.length
-          ? `<div class="er-exits">${ROOM.exits.map((ex) => `<button type="button" data-pl-cmd="${esc(ex.alias || ex.name)}">${esc(ex.name)}</button>`).join('')}</div>`
+        const contentRows = [
+          ...ROOM.here.map((p) => {
+            const disp = p.moniker || p.name;
+            const sd = (p.shortdesc || '').trim();
+            return `<div class="er-rc-row">` +
+              `<button type="button" class="er-rc-name" data-pl-cmd="look ${esc(p.name)}">${esc(disp)}</button>` +
+              `<span class="er-rc-idle">${esc(p.idle || '0m')}</span>` +
+              `<span class="er-rc-short${sd ? '' : ' is-empty'}">${esc(sd || '+shortdesc to set.')}</span>` +
+              `</div>`;
+          }),
+          ...ROOM.objects.map((o) => {
+            const disp = o.moniker || o.name;
+            const sd = (o.shortdesc || '').trim();
+            return `<div class="er-rc-row is-obj">` +
+              `<button type="button" class="er-rc-name" data-pl-cmd="look ${esc(o.name)}">${esc(disp)}</button>` +
+              `<span class="er-rc-idle">--</span>` +
+              `<span class="er-rc-short${sd ? '' : ' is-empty'}">${esc(sd)}</span>` +
+              `</div>`;
+          }),
+        ];
+        const contentsHtml = contentRows.length
+          ? `<div class="er-room-div" aria-hidden="true"></div><div class="er-room-contents">${contentRows.join('')}</div>`
           : '';
-        plPush('room', `<div class="er-room" data-name="${esc(ROOM.name + (ROOM.id ? '(#' + ROOM.id + ')' : ''))}" data-area="${esc(ROOM.area || 'Night City')}"${imgAttr}>${descHtml}${exHtml}</div>`);
+        const exHtml = ROOM.exits.length
+          ? `<footer class="er-room-foot"><div class="er-exits">${ROOM.exits.map((ex) => `<button type="button" data-pl-cmd="${esc(ex.alias || ex.name)}">${esc(ex.name)}</button>`).join('')}</div></footer>`
+          : '';
+        plPush('room', `<div class="er-room" data-name="${esc(ROOM.name + (ROOM.id ? '(#' + ROOM.id + ')' : ''))}" data-area="${esc(ROOM.area || 'Night City')}"${imgAttr}>${descHtml}${contentsHtml}${exHtml}</div>`);
         return;
       }
 
@@ -1064,6 +1088,7 @@
       ['/luck ', 'Spend LUCK points (/luck <n>)'],
       ['/stabilize ', 'Stabilize a wounded runner (/stabilize <target>)'],
       ['/firstaid ', 'Apply first aid (/firstaid <target>)'],
+      ['/shortdesc ', 'Set your room shortdesc (/shortdesc <text>)'],
       ['/r ', 'Quick-reply to last incoming page'],
       ['/page ', 'Page a runner (/page handle=msg)'],
       ['/cmd ', 'Send raw game command'],

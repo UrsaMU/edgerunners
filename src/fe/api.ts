@@ -414,8 +414,30 @@ export async function edgerunnersApiHandler(
     const locId = String(feUser.raw.location || "1");
     const room = await dbojs.queryOne({ id: locId });
     const allInRoom = await dbojs.query({ location: locId });
-    const people: { id: string; name: string; avatar: string; connected: boolean }[] = [];
+    const people: {
+      id: string;
+      name: string;
+      moniker: string;
+      idle: string;
+      shortdesc: string;
+      avatar: string;
+      connected: boolean;
+    }[] = [];
+    const objects: {
+      id: string;
+      name: string;
+      moniker: string;
+      shortdesc: string;
+    }[] = [];
     const exits: { id: string; name: string; alias: string }[] = [];
+    const fmtIdle = (ms: number) => {
+      if (!ms || ms <= 0) return "0m";
+      const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (s < 60) return "0m";
+      if (s < 3600) return `${Math.floor(s / 60)}m`;
+      if (s < 86400) return `${Math.floor(s / 3600)}h`;
+      return `${Math.floor(s / 86400)}d`;
+    };
     for (const o of allInRoom) {
       const fl = String(o.flags || "").toLowerCase();
       const nm = String(o.data?.name || o.id);
@@ -432,10 +454,20 @@ export async function edgerunnersApiHandler(
           people.push({
             id: o.id,
             name: nm,
+            moniker: String(o.data?.moniker || "").trim() || nm,
+            idle: fmtIdle(Number(o.data?.lastCommand || o.data?.lastLogin || 0)),
+            shortdesc: String(o.data?.shortdesc || "").trim(),
             avatar: String(o.data?.avatar || ""),
             connected: true,
           });
         }
+      } else if (!/\bdark\b/.test(fl)) {
+        objects.push({
+          id: o.id,
+          name: nm,
+          moniker: String(o.data?.moniker || "").trim() || nm,
+          shortdesc: String(o.data?.shortdesc || "").trim(),
+        });
       }
     }
     const cpr = feUser.raw.data?.cpr || {};
@@ -481,6 +513,7 @@ export async function edgerunnersApiHandler(
         description: String(room?.description || room?.data?.description || ""),
       },
       people,
+      objects,
       exits,
       char: {
         handle: feUser.name,
