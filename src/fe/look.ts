@@ -7,18 +7,50 @@
  */
 import {
   addCmd,
+  applyLayoutFromConfig,
   dbojs,
   divider,
   footer,
   gameHooks,
+  header,
+  registerDivider,
+  registerFooter,
   registerFormatHandler,
+  registerHeader,
 } from "@ursamu/mush";
 import type { IDBObj, IUrsamuSDK } from "@ursamu/mush";
 
 const DEFAULT_WIDTH = 78;
 const NAME_W = 25;
 const IDLE_W = 5;
-const SHORTDESC_PROMPT = "%ch%cx+shortdesc <text> to set.%cn";
+const SHORTDESC_PROMPT = "%cc+shortdesc <text> to set.%cn";
+
+export function cyberHeader(title = "", _filler = "=", width = DEFAULT_WIDTH): string {
+  const w = Math.max(20, width);
+  const clean = oneLineDesc(title);
+  if (!clean) {
+    return `%ch%cc//%cn%ch%cm${"=".repeat(Math.max(2, w - 4))}%cn%ch%cc//%cn`;
+  }
+  const tag = `%ch%cc//%cn%ch%cm[%cn %ch%cy${clean}%cn %ch%cm]%cn`;
+  const rem = Math.max(2, w - visualLen(tag) - 2);
+  return `${tag}%ch%cc${"=".repeat(rem)}//%cn`;
+}
+
+export function cyberDivider(label = "", _filler = "-", width = DEFAULT_WIDTH): string {
+  const w = Math.max(20, width);
+  const clean = oneLineDesc(label).toUpperCase();
+  if (!clean) {
+    return `%ch%cc--%cn%ch%cm${"-".repeat(Math.max(2, w - 4))}%cn%ch%cc--%cn`;
+  }
+  const tag = `%ch%cc--%cn%ch%cm[%cn %ch%cc${clean}%cn %ch%cm]%cn`;
+  const rem = Math.max(2, w - visualLen(tag) - 2);
+  return `${tag}%ch%cc${"-".repeat(rem)}--%cn`;
+}
+
+export function cyberFooter(_str = "", _filler = "=", width = DEFAULT_WIDTH): string {
+  const w = Math.max(20, width);
+  return `%ch%cc//%cn%ch%cm==%cn%ch%cc${"=".repeat(Math.max(2, w - 8))}%cn%ch%cm==%cn%ch%cc//%cn`;
+}
 
 const TOKEN_RE = /^(?:<#[0-9a-fA-F]{6}>|%c[a-zA-Z]|%[nrtbR]|\x1b\[[0-9;]*m)/;
 
@@ -142,14 +174,14 @@ function coloredName(obj: IDBObj, u: IUrsamuSDK, actor: IDBObj): string {
 }
 
 function formatIdle(lastCommand: number | undefined): string {
-  if (lastCommand === undefined || isNaN(lastCommand)) return "%ch%cx0s%cn";
+  if (lastCommand === undefined || isNaN(lastCommand)) return "%ch%cc0s%cn";
   const diff = Math.floor((Date.now() - lastCommand) / 1000);
-  if (diff <= 0) return "%ch%cx0s%cn";
-  if (diff < 60) return `%cg${diff}s%cn`;
-  if (diff < 600) return `%cg${Math.floor(diff / 60)}m%cn`;
-  if (diff < 3600) return `%cy${Math.floor(diff / 60)}m%cn`;
-  if (diff < 86400) return `%cy${Math.floor(diff / 3600)}h%cn`;
-  return `%ch%cx${Math.floor(diff / 86400)}d%cn`;
+  if (diff <= 0) return "%ch%cc0s%cn";
+  if (diff < 60) return `%ch%cg${diff}s%cn`;
+  if (diff < 600) return `%ch%cg${Math.floor(diff / 60)}m%cn`;
+  if (diff < 3600) return `%ch%cy${Math.floor(diff / 60)}m%cn`;
+  if (diff < 86400) return `%ch%cy${Math.floor(diff / 3600)}h%cn`;
+  return `%ch%cm${Math.floor(diff / 86400)}d%cn`;
 }
 
 function getShortDesc(obj: IDBObj): string {
@@ -209,9 +241,12 @@ const edgerunnersConformatHandler = async (
       const idle = formatIdle(c.state?.lastCommand as number);
       const desc = getShortDesc(c) || SHORTDESC_PROMPT;
       const canEditChar = await u.canEdit(actor, c);
+      const styledName = /%c[a-zA-Z]|<#[0-9a-fA-F]{6}>/.test(cName)
+        ? cName
+        : `%ch%cw${cName}%cn`;
       const nameOut = (canEditChar || canSeeDark(actor))
-        ? `${cName}(#${c.id})`
-        : cName;
+        ? `${styledName}%cc(#${c.id})%cn`
+        : styledName;
       lines.push(formatRoomLine(nameOut, idle, desc, width));
     }
   }
@@ -221,9 +256,12 @@ const edgerunnersConformatHandler = async (
     for (const s of stackThingsByName(u, actor, objects)) {
       const disp = s.count > 1 ? `${s.label} ×${s.count}` : s.label;
       const canEditObj = await u.canEdit(actor, s.rep);
+      const styledDisp = /%c[a-zA-Z]|<#[0-9a-fA-F]{6}>/.test(disp)
+        ? disp
+        : `%ch%cw${disp}%cn`;
       const nameOut = (canEditObj || canSeeDark(actor))
-        ? `${disp}(#${s.rep.id})`
-        : disp;
+        ? `${styledDisp}%cc(#${s.rep.id})%cn`
+        : styledDisp;
       const sd = getShortDesc(s.rep);
       lines.push(formatRoomLine(nameOut, "", sd, width));
     }
@@ -239,19 +277,37 @@ export function registerLookExtensions(): void {
   if (registered) return;
   registered = true;
 
+  applyLayoutFromConfig({});
+  registerHeader(cyberHeader);
+  registerDivider(cyberDivider);
+  registerFooter(cyberFooter);
   registerFormatHandler("CONFORMAT", edgerunnersConformatHandler);
 
-  // Keep trailing room footer aligned to looker's screen width when != 78.
+  // Keep room header, exits divider, and footer aligned to looker's screen width when != 78.
   gameHooks.on("look:text", (bag: { actor?: IDBObj; target?: IDBObj; text?: string }) => {
     if (!bag?.target?.flags?.has("room") || !bag.actor || typeof bag.text !== "string") {
       return;
     }
     const width = resolveScreenWidth(bag.actor);
     if (width === DEFAULT_WIDTH) return;
-    const oldFooter = footer("", "=", DEFAULT_WIDTH);
-    if (bag.text.endsWith(oldFooter)) {
-      bag.text = bag.text.slice(0, -oldFooter.length) + footer("", "=", width);
+    let txt = bag.text;
+    const oldExits = divider("Exits", "-", DEFAULT_WIDTH);
+    if (txt.includes(oldExits)) {
+      txt = txt.replace(oldExits, cyberDivider("Exits", "-", width));
     }
+    const oldFooter = footer("", "=", DEFAULT_WIDTH);
+    if (txt.endsWith(oldFooter)) {
+      txt = txt.slice(0, -oldFooter.length) + cyberFooter("", "=", width);
+    }
+    const nl = txt.indexOf("\n");
+    if (nl > 0) {
+      const first = txt.slice(0, nl);
+      const m = /\[ %ch%cy([\s\S]+?)%cn %ch%cm\]/.exec(first);
+      if (m) {
+        txt = cyberHeader(m[1], "=", width) + txt.slice(nl);
+      }
+    }
+    bag.text = txt;
   });
 
   addCmd({

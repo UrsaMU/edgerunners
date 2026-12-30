@@ -13,15 +13,8 @@ const game = await mu(undefined, [edgerunnersFePlugin], {
   pluginsDir: "",
 });
 
-// Load game.layout.* (header / divider / footer) from config.
-// mu() applies this at boot; re-apply so dual-package hosts still
-// honor config on the instance this process imported.
-applyLayoutFromConfig(
-  getConfig<{
-    header?: string;
-    divider?: string;
-    footer?: string;
-  }>("game.layout"),
-);
+// Clear softcode layout templates so edgerunners' registered cyberpunk
+// header / divider / footer handlers take effect in telnet mode.
+applyLayoutFromConfig({});
 
 console.log(`${game.config.get("game.name")} main server is running!`);
