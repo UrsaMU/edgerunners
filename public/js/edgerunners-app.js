@@ -372,7 +372,13 @@
         const h = mk('div', 'er-rh');
         h.append(mk('b', '', d.name || 'Somewhere'));
         if (d.area) h.append(mk('span', '', d.area));
-        el.prepend(h);
+        if (isPlayer) {
+          const body = mk('div', 'er-pbody');
+          body.append(h, ...el.childNodes);
+          el.append(body);
+        } else {
+          el.prepend(h);
+        }
         const imgUrl = d.img || '';
         if (/^(\/|https?:\/\/)/i.test(imgUrl)) {
           const fig = mk('figure', 'er-rimg'), im = document.createElement('img');
