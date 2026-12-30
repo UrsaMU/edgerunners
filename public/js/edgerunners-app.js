@@ -293,6 +293,56 @@
       mail: [],
     };
 
+    const FEED_KEY = () => 'er_play_feeds_' + String(meHandle() || 'runner').toLowerCase();
+    let feedSaveTimer = 0;
+    const flushPlayFeeds = () => {
+      clearTimeout(feedSaveTimer);
+      try {
+        const payload = {
+          cur: PL.cur,
+          ch: PL.ch.map((c) => ({
+            k: c.k,
+            label: c.label,
+            kind: c.kind,
+            alias: c.alias || '',
+            feed: Array.isArray(c.feed) ? c.feed.slice(-120) : [],
+          })),
+        };
+        sessionStorage.setItem(FEED_KEY(), JSON.stringify(payload));
+      } catch {}
+    };
+    const savePlayFeeds = () => {
+      clearTimeout(feedSaveTimer);
+      feedSaveTimer = setTimeout(flushPlayFeeds, 150);
+    };
+    const restorePlayFeeds = () => {
+      try {
+        const raw = sessionStorage.getItem(FEED_KEY());
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.ch) || !parsed.ch.length) return;
+        const restored = parsed.ch
+          .filter((c) => c && typeof c.k === 'string' && Array.isArray(c.feed))
+          .map((c) => ({
+            k: c.k,
+            label: String(c.label || c.k),
+            kind: c.kind === 'chan' ? 'chan' : 'room',
+            alias: String(c.alias || ''),
+            feed: c.feed.slice(-120),
+            unread: 0,
+          }));
+        if (!restored.some((c) => c.k === 'room')) {
+          restored.unshift({ k: 'room', label: 'Room', kind: 'room', alias: '', feed: [], unread: 0 });
+        }
+        PL.ch = restored;
+        if (typeof parsed.cur === 'string' && PL.ch.some((c) => c.k === parsed.cur)) {
+          PL.cur = parsed.cur;
+        }
+      } catch {}
+    };
+    addEventListener('pagehide', flushPlayFeeds);
+    addEventListener('beforeunload', flushPlayFeeds);
+
     const erDecorate = (el) => {
       if (!el || el.nodeType !== 1) return el;
       const d = el.dataset;
@@ -429,6 +479,7 @@
       if (c1) c1.textContent = ch.kind === 'room' ? 'Room' : 'Channel';
       if (c2) c2.textContent = ch.kind === 'room' ? (ROOM.name + (ROOM.id ? `(#${ROOM.id})` : '')) : ch.label;
       renderChans();
+      savePlayFeeds();
     };
 
     const plPush = (k, html) => {
@@ -436,6 +487,7 @@
       if (!ch) ch = PL.ch[0];
       ch.feed.push(html);
       if (ch.feed.length > 300) ch.feed.shift();
+      savePlayFeeds();
       if (feed && PL.cur.toLowerCase() === ch.k.toLowerCase()) {
         const atBot = isAtBottom();
         const tpl = document.createElement('template');
@@ -1190,6 +1242,8 @@
         if (b) b.focus({ preventScroll: true });
       }
     }
+    restorePlayFeeds();
+    renderFeed();
     [PL_MQ, PL_MQR].forEach((q) => q.addEventListener('change', () => { DR.open = null; plDrSync(); }));
     addEventListener('keydown', (e) => {
       if (!DR.open) return;
