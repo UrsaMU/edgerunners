@@ -1109,24 +1109,25 @@
     ta.addEventListener('input', syncThumbFromBody);
     syncThumbFromBody();
 
-    // ── Inline Images (multi-image storage with Copy URL, Insert, and Delete) ──
+    // ── Compact Inline Image bar on Create/Edit (uploads & inserts; full gallery lives in Media Library) ──
     const inlineSec = document.createElement('section');
-    inlineSec.className = 'ed-wiki-inline';
+    inlineSec.className = 'ed-wiki-inline ed-wiki-inline-compact';
     inlineSec.innerHTML = `
       <div class="ed-wt-head">
         <span>INLINE IMAGES</span>
-        <button type="button" class="primary ed-wi-pick">Upload Image</button>
-        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="ed-wi-file" hidden>
+        <div class="ed-wm-hacts">
+          <button type="button" class="primary ed-wi-pick">Upload &amp; Insert</button>
+          <a class="secondary outline ed-wi-lib" href="/admin/wiki?media=1">Media Library</a>
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="ed-wi-file" hidden>
+        </div>
       </div>
-      <p class="ed-wm-msg ed-wi-msg">Upload extra images for article body or infoboxes. Deleting removes the file from storage.</p>
-      <ul class="ed-wi-grid" aria-label="Inline wiki images"></ul>
+      <p class="ed-wm-msg ed-wi-msg">Upload an inline image to insert at cursor, or open the searchable Media Library to copy URLs or delete files.</p>
     `;
     tools.insertAdjacentElement('afterend', inlineSec);
 
     const wiFile = inlineSec.querySelector('.ed-wi-file');
     const wiPick = inlineSec.querySelector('.ed-wi-pick');
     const wiMsg = inlineSec.querySelector('.ed-wi-msg');
-    const wiGrid = inlineSec.querySelector('.ed-wi-grid');
 
     const showWiMsg = (txt, isErr = false) => {
       if (!wiMsg) return;
@@ -1146,70 +1147,6 @@
       ta.focus();
     };
 
-    const refreshInline = async () => {
-      if (!wiGrid) return;
-      try {
-        const headers = {};
-        const token = getAdminToken();
-        if (token) headers.Authorization = `Bearer ${token}`;
-        const res = await fetch('/api/edgerunners/wiki-media', { headers });
-        const data = await res.json().catch(() => ({}));
-        const items = Array.isArray(data?.items) ? data.items : [];
-        wiGrid.innerHTML = '';
-        if (!items.length) {
-          wiGrid.innerHTML = '<li class="ed-wt-empty">No inline images uploaded yet.</li>';
-          return;
-        }
-        for (const item of items) {
-          const li = document.createElement('li');
-          li.className = 'ed-wi-item';
-          const alt = String(item.name || 'image').replace(/\.[^.]+$/, '');
-          li.innerHTML = `
-            <div class="ed-wi-thumb"><img src="${escHtml(item.url)}" alt="${escHtml(alt)}" loading="lazy"></div>
-            <div class="ed-wi-meta">
-              <span class="ed-wi-name" title="${escHtml(item.name)}">${escHtml(item.name)}</span>
-              <div class="ed-wi-acts">
-                <button type="button" class="secondary outline ed-wi-copy">Copy URL</button>
-                <button type="button" class="secondary outline ed-wi-ins">Insert</button>
-                <button type="button" class="danger ed-wi-del">Delete</button>
-              </div>
-            </div>
-          `;
-          li.querySelector('.ed-wi-copy')?.addEventListener('click', async () => {
-            try {
-              await navigator.clipboard.writeText(item.url);
-              showWiMsg(`Copied ${item.url}`);
-            } catch {
-              showWiMsg(item.url);
-            }
-          });
-          li.querySelector('.ed-wi-ins')?.addEventListener('click', () => {
-            insertAtCursor(`![${alt}](${item.url})`);
-            showWiMsg(`Inserted ${item.name}`);
-          });
-          li.querySelector('.ed-wi-del')?.addEventListener('click', async () => {
-            if (!window.confirm(`Delete ${item.name} from storage? Any page referencing it will break.`)) return;
-            const h2 = {};
-            const t2 = getAdminToken();
-            if (t2) h2.Authorization = `Bearer ${t2}`;
-            const dr = await fetch(`/api/edgerunners/wiki-media/${encodeURIComponent(item.name)}`, {
-              method: 'DELETE',
-              headers: h2,
-            });
-            if (dr.ok) {
-              showWiMsg(`Deleted ${item.name} from storage.`);
-              refreshInline();
-            } else {
-              showWiMsg('Failed to delete image.', true);
-            }
-          });
-          wiGrid.appendChild(li);
-        }
-      } catch {
-        showWiMsg('Could not load inline images.', true);
-      }
-    };
-
     wiPick?.addEventListener('click', () => wiFile?.click());
     wiFile?.addEventListener('change', async () => {
       const file = wiFile.files?.[0];
@@ -1225,8 +1162,10 @@
         const res = await fetch('/api/edgerunners/wiki-media/upload', { method: 'POST', headers, body: fd });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
-        showWiMsg(`Uploaded ${data.item?.name || 'image'}.`);
-        await refreshInline();
+        const item = data.item || {};
+        const alt = String(item.name || 'image').replace(/\.[^.]+$/, '');
+        if (item.url) insertAtCursor(`![${alt}](${item.url})`);
+        showWiMsg(`Uploaded & inserted ${item.name || 'image'} (${item.url || ''}).`);
       } catch (err) {
         showWiMsg(err instanceof Error ? err.message : 'Upload failed.', true);
       } finally {
@@ -1234,8 +1173,181 @@
         wiFile.value = '';
       }
     });
+  }
 
-    refreshInline();
+  function mountMediaLibraryUI() {
+    const mainPages = document.getElementById('main-pages');
+    if (!mainPages) return;
+    const header = mainPages.querySelector('.dash-header');
+    const actions = mainPages.querySelector('.dash-header-actions');
+    if (!header || !actions || actions.dataset.edMediaLibInit) return;
+    actions.dataset.edMediaLibInit = '1';
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'secondary outline ed-ml-btn';
+    openBtn.textContent = 'Media Library';
+    openBtn.setAttribute('aria-expanded', 'false');
+    actions.appendChild(openBtn);
+
+    let panel = document.getElementById('ed-media-library');
+    if (!panel) {
+      panel = document.createElement('section');
+      panel.id = 'ed-media-library';
+      panel.className = 'ed-job-panel';
+      panel.hidden = true;
+      panel.setAttribute('aria-label', 'Wiki Media Library');
+      panel.innerHTML = `
+        <div class="ed-job-head">
+          <h2 class="ed-job-title">Wiki Media Library (Inline Images)</h2>
+          <button type="button" class="ed-job-close" aria-label="Close Media Library">Close</button>
+        </div>
+        <div class="ed-ml-bar">
+          <input type="search" class="ed-ml-search" placeholder="Search images by filename..." autocomplete="off">
+          <button type="button" class="primary ed-ml-upload">Upload Image</button>
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="ed-ml-file" hidden>
+        </div>
+        <p class="ed-wm-msg ed-ml-msg" hidden></p>
+        <ul class="ed-wi-grid ed-ml-grid" aria-label="Uploaded inline wiki images"></ul>
+      `;
+      header.insertAdjacentElement('afterend', panel);
+    }
+
+    const searchInp = panel.querySelector('.ed-ml-search');
+    const uploadBtn = panel.querySelector('.ed-ml-upload');
+    const fileInp = panel.querySelector('.ed-ml-file');
+    const msgEl = panel.querySelector('.ed-ml-msg');
+    const grid = panel.querySelector('.ed-ml-grid');
+
+    let allItems = [];
+
+    const showMsg = (txt, isErr = false) => {
+      if (!msgEl) return;
+      msgEl.textContent = txt;
+      msgEl.dataset.kind = isErr ? 'err' : 'ok';
+      msgEl.hidden = !txt;
+    };
+
+    const renderGrid = () => {
+      if (!grid) return;
+      const q = String(searchInp?.value || '').trim().toLowerCase();
+      const list = q
+        ? allItems.filter((it) => String(it.name || '').toLowerCase().includes(q))
+        : allItems;
+      grid.innerHTML = '';
+      if (!list.length) {
+        grid.innerHTML = `<li class="ed-wt-empty">${q ? `No images matching "${escHtml(q)}".` : 'No inline images uploaded yet.'}</li>`;
+        return;
+      }
+      for (const item of list) {
+        const li = document.createElement('li');
+        li.className = 'ed-wi-item';
+        const alt = String(item.name || 'image').replace(/\.[^.]+$/, '');
+        const kb = item.size ? `${Math.max(1, Math.round(item.size / 1024))} KB` : '';
+        li.innerHTML = `
+          <div class="ed-wi-thumb"><img src="${escHtml(item.url)}" alt="${escHtml(alt)}" loading="lazy"></div>
+          <div class="ed-wi-meta">
+            <span class="ed-wi-name" title="${escHtml(item.name)}">${escHtml(item.name)}${kb ? ` <small>(${kb})</small>` : ''}</span>
+            <div class="ed-wi-acts">
+              <button type="button" class="secondary outline ed-wi-copy">Copy URL</button>
+              <button type="button" class="secondary outline ed-wi-copymd">Copy Markdown</button>
+              <button type="button" class="danger ed-wi-del">Delete</button>
+            </div>
+          </div>
+        `;
+        li.querySelector('.ed-wi-copy')?.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(item.url);
+            showMsg(`Copied URL: ${item.url}`);
+          } catch {
+            showMsg(item.url);
+          }
+        });
+        li.querySelector('.ed-wi-copymd')?.addEventListener('click', async () => {
+          const md = `![${alt}](${item.url})`;
+          try {
+            await navigator.clipboard.writeText(md);
+            showMsg(`Copied markdown: ${md}`);
+          } catch {
+            showMsg(md);
+          }
+        });
+        li.querySelector('.ed-wi-del')?.addEventListener('click', async () => {
+          if (!window.confirm(`Delete ${item.name} from storage? Any page referencing it will break.`)) return;
+          const headers = {};
+          const token = getAdminToken();
+          if (token) headers.Authorization = `Bearer ${token}`;
+          const dr = await fetch(`/api/edgerunners/wiki-media/${encodeURIComponent(item.name)}`, {
+            method: 'DELETE',
+            headers,
+          });
+          if (dr.ok) {
+            showMsg(`Deleted ${item.name} from storage.`);
+            await loadMedia();
+          } else {
+            showMsg('Failed to delete image.', true);
+          }
+        });
+        grid.appendChild(li);
+      }
+    };
+
+    const loadMedia = async () => {
+      if (grid) grid.innerHTML = '<li class="ed-wt-empty">Loading media library...</li>';
+      try {
+        const headers = {};
+        const token = getAdminToken();
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch('/api/edgerunners/wiki-media', { headers });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
+        allItems = Array.isArray(data.items) ? data.items : [];
+        renderGrid();
+      } catch (err) {
+        showMsg(err instanceof Error ? err.message : 'Failed to load media library.', true);
+      }
+    };
+
+    const setOpen = (open) => {
+      panel.hidden = !open;
+      openBtn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        loadMedia();
+        searchInp?.focus();
+      }
+    };
+
+    openBtn.addEventListener('click', () => setOpen(panel.hidden));
+    panel.querySelector('.ed-job-close')?.addEventListener('click', () => setOpen(false));
+    searchInp?.addEventListener('input', renderGrid);
+    uploadBtn?.addEventListener('click', () => fileInp?.click());
+    fileInp?.addEventListener('change', async () => {
+      const file = fileInp.files?.[0];
+      if (!file) return;
+      uploadBtn.disabled = true;
+      showMsg('Uploading image...');
+      try {
+        const fd = new FormData();
+        fd.append('file', file, file.name);
+        const headers = {};
+        const token = getAdminToken();
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch('/api/edgerunners/wiki-media/upload', { method: 'POST', headers, body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
+        showMsg(`Uploaded ${data.item?.name || 'image'}.`);
+        await loadMedia();
+      } catch (err) {
+        showMsg(err instanceof Error ? err.message : 'Upload failed.', true);
+      } finally {
+        uploadBtn.disabled = false;
+        fileInp.value = '';
+      }
+    });
+
+    if (new URLSearchParams(location.search).get('media') === '1') {
+      setOpen(true);
+    }
   }
 
   function mountWikiEditFeatureImageUI() {
@@ -1274,6 +1386,7 @@
     mountWikiCreatePreviewUI();
     mountWikiEditFeatureImageUI();
     mountDataPoolSettingsUI();
+    mountMediaLibraryUI();
     mountDbRowClick();
   }
 
