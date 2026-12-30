@@ -3145,30 +3145,40 @@ article#main-db.dash-browser {
   flex-direction: column;
 }
 
-.ed-menu-panel {
-  margin-top: 20px;
+.ed-settings-only > :not(#ed-menu-editor) {
+  display: none !important;
+}
+
+.ed-settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+#ed-menu-editor .ed-settings-header .ed-settings-actions {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+}
+
+#ed-menu-editor .ed-settings-header > div > p.muted:not(.dash-kicker) {
+  margin: 6px 0 0 !important;
+  font-size: 13px;
+  color: #7693ad !important;
+}
+
+#ed-menu-editor .ed-me-cols {
+  margin-top: 0;
+}
+
+#ed-menu-editor .ed-me-col {
   padding: 18px 20px;
   background:
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
-    linear-gradient(155deg, rgba(0, 240, 255, 0.06), rgba(5, 8, 16, 0.96) 45%);
-  border: 1px solid rgba(0, 240, 255, 0.32);
-  border-top: 2px solid #fcee0a;
+    linear-gradient(155deg, rgba(0, 240, 255, 0.05), rgba(5, 8, 16, 0.96) 45%);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  border-left: 3px solid #00f0ff;
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-}
-
-.ed-menu-panel h3 {
-  margin: 0 0 4px !important;
-  font-family: var(--mono);
-  font-size: 13px;
-  letter-spacing: 0.16em;
-  color: #fcee0a;
-}
-
-.ed-menu-hacts {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-shrink: 0;
 }
 
 .ed-me-cols {

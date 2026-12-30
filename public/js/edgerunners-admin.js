@@ -1535,27 +1535,34 @@
   }
 
   function mountMenuSettingsUI() {
-    if (!(location.pathname || '').startsWith('/admin/settings')) return;
+    const onSettings = (location.pathname || '').startsWith('/admin/settings');
+    if (!onSettings) {
+      document.querySelectorAll('.ed-settings-only').forEach((el) => el.classList.remove('ed-settings-only'));
+      document.getElementById('ed-menu-editor')?.remove();
+      return;
+    }
     const host =
       document.getElementById('main-settings') ||
       document.getElementById('main-pane');
     if (!host) return;
+    host.classList.add('ed-settings-only');
     let panel = document.getElementById('ed-menu-editor');
     if (panel) return;
 
     panel = document.createElement('section');
     panel.id = 'ed-menu-editor';
-    panel.className = 'ed-menu-panel';
+    panel.className = 'ed-settings-page';
     panel.innerHTML = `
-      <div class="ed-dp-head">
+      <header class="dash-header ed-settings-header">
         <div>
-          <h3>// SITE FRONT PAGE &amp; MENU EDITOR</h3>
+          <p class="dash-kicker">SITE CONFIG</p>
+          <h1 class="page-title">Settings</h1>
           <p class="muted">Configure the public home page (/), public header navigation, and admin tabs &amp; sidebar.</p>
         </div>
-        <div class="ed-menu-hacts">
+        <div class="dash-header-actions ed-settings-actions">
           <button type="button" class="primary ed-me-save">Save Settings</button>
         </div>
-      </div>
+      </header>
       <p class="ed-wm-msg ed-me-msg" hidden></p>
       <div class="ed-me-cols">
         <div class="ed-me-col ed-fp-col">
