@@ -31,5 +31,5 @@ Deno.test("ROLL-2: edgerunners-app.js includes er-roll decorator & parser", asyn
 Deno.test("ROLL-3: shell.ts bumps edgerunners-app.js cache version", async () => {
   const shell = await Deno.readTextFile("src/fe/shell.ts");
   assertMatch(shell, /edgerunners-app\.js\?v=44/);
-  assertMatch(shell, /edgerunners-play\.css\?v=16/);
+  assertMatch(shell, /edgerunners-play\.css\?v=17/);
 });
