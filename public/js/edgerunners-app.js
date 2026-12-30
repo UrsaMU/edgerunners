@@ -607,30 +607,76 @@
     }, 1000);
 
     async function syncChannels() {
-      const r = await api('/api/v1/channels');
-      const list = Array.isArray(r.data) ? r.data : (Array.isArray(r.data?.channels) ? r.data.channels : []);
-      if (!list.length) return;
-      PL.availChans = list.map((c) => String(c.name || c.id || '')).filter(Boolean);
+      const [rCh, rMe] = await Promise.all([
+        api('/api/v1/channels'),
+        api('/api/edgerunners/me'),
+      ]);
+      const list = Array.isArray(rCh.data) ? rCh.data : (Array.isArray(rCh.data?.channels) ? rCh.data.channels : []);
+      const joined = Array.isArray(rMe.data?.user?.channels) ? rMe.data.user.channels : null;
+      const isStaff = Boolean(rMe.data?.user?.isStaff);
+
+      const visibleAvail = list.filter((c) => {
+        const lock = String(c.lock || '').toLowerCase();
+        if (lock.includes('admin') && !isStaff) return false;
+        return true;
+      });
+      PL.availChans = visibleAvail.map((c) => String(c.name || c.id || '')).filter(Boolean);
+
       const oldByKey = new Map(PL.ch.map((c) => [c.k.toLowerCase(), c]));
       const roomTab = oldByKey.get('room') || PL.ch[0];
       const next = [roomTab];
-      for (const c of list) {
-        const name = String(c.name || '');
-        if (!name) continue;
-        const alias = String(c.alias || name.toLowerCase().slice(0, 8));
-        const k = 'chan:' + name;
-        const prev = oldByKey.get(k.toLowerCase());
-        next.push({
-          k,
-          label: name,
-          kind: 'chan',
-          alias,
-          feed: prev ? prev.feed : [],
-          unread: prev ? prev.unread : 0,
-        });
+
+      const metaByName = new Map(
+        visibleAvail.map((c) => [String(c.name || '').toLowerCase(), c]),
+      );
+
+      if (joined) {
+        for (const jc of joined) {
+          if (jc.active === false) continue;
+          const name = String(jc.channel || jc.name || '');
+          if (!name) continue;
+          const meta = metaByName.get(name.toLowerCase());
+          const alias = String(jc.alias || meta?.alias || name.toLowerCase().slice(0, 8));
+          const header = String(meta?.header || `[${name.toUpperCase()}]`);
+          const k = 'chan:' + name;
+          const prev = oldByKey.get(k.toLowerCase());
+          next.push({
+            k,
+            label: name,
+            kind: 'chan',
+            alias,
+            header,
+            feed: prev ? prev.feed : [],
+            unread: prev ? prev.unread : 0,
+          });
+        }
+      } else {
+        for (const c of visibleAvail) {
+          const name = String(c.name || '');
+          if (!name) continue;
+          const alias = String(c.alias || name.toLowerCase().slice(0, 8));
+          const header = String(c.header || `[${name.toUpperCase()}]`);
+          const k = 'chan:' + name;
+          const prev = oldByKey.get(k.toLowerCase());
+          next.push({
+            k,
+            label: name,
+            kind: 'chan',
+            alias,
+            header,
+            feed: prev ? prev.feed : [],
+            unread: prev ? prev.unread : 0,
+          });
+        }
       }
+
       PL.ch = next;
-      renderChans();
+      if (PL.cur !== 'room' && !PL.ch.some((c) => c.k.toLowerCase() === PL.cur.toLowerCase())) {
+        PL.cur = 'room';
+        renderFeed();
+      } else {
+        renderChans();
+      }
     }
 
     async function syncRoom() {
@@ -843,10 +889,17 @@
       // Channel broadcast: [ChanName] Sender says, "..." or [ChanName] Sender ...
       const chM = /^\[([^\]]+)\]\s+([\s\S]+)$/.exec(clean);
       if (chM) {
-        const chName = chM[1].trim();
+        const chTag = chM[1].trim();
         const body = chM[2].trim();
-        const k = 'chan:' + chName;
-        if (!PL.ch.some((c) => c.k.toLowerCase() === k.toLowerCase())) {
+        const existing = PL.ch.find((c) =>
+          c.kind === 'chan' && (
+            c.label.toLowerCase() === chTag.toLowerCase() ||
+            String(c.header || '').replace(/^\[|\]$/g, '').toLowerCase() === chTag.toLowerCase()
+          )
+        );
+        const chName = existing ? existing.label : chTag;
+        const k = existing ? existing.k : ('chan:' + chName);
+        if (!existing) {
           PL.ch.push({ k, label: chName, kind: 'chan', alias: chName.toLowerCase().slice(0, 8), feed: [], unread: 0 });
           renderChans();
         }
@@ -1092,16 +1145,31 @@
             const from = String(ui.name || 'Someone');
             const text = String(ui.text || '');
             const kind = String(ui.kind || 'say');
-            if (ui.avatar) avSet(from, ui.avatar);
+            if (ui.avatar && !/^\/avatars\/\d+$/.test(ui.avatar)) avSet(from, ui.avatar);
             const mine = from.toLowerCase() === meHandle().toLowerCase();
             const t = ui.at
               ? new Date(ui.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
               : nowHM();
+            let targetTab = 'room';
+            if (ui.channel) {
+              const chName = String(ui.channel).trim();
+              const existing = PL.ch.find((c) =>
+                c.kind === 'chan' && (
+                  c.label.toLowerCase() === chName.toLowerCase() ||
+                  String(c.header || '').replace(/^\[|\]$/g, '').toLowerCase() === chName.toLowerCase()
+                )
+              );
+              targetTab = existing ? existing.k : ('chan:' + chName);
+              if (!existing) {
+                PL.ch.push({ k: targetTab, label: chName, kind: 'chan', alias: chName.toLowerCase().slice(0, 8), feed: [], unread: 0 });
+                renderChans();
+              }
+            }
             if (kind === 'say') {
-              plPush('room', `<div class="er-say${mine ? ' mine' : ''}" data-from="${esc(from)}" data-time="${t}">${esc(text)}</div>`);
+              plPush(targetTab, `<div class="er-say${mine ? ' mine' : ''}" data-from="${esc(from)}" data-time="${t}">${esc(text)}</div>`);
             } else {
               const full = kind === 'semi' ? `${from}${text}` : `${from} ${text}`;
-              plPush('room', `<div class="er-pose${mine ? ' mine' : ''}" data-from="${esc(from)}">${esc(full)}</div>`);
+              plPush(targetTab, `<div class="er-pose${mine ? ' mine' : ''}" data-from="${esc(from)}">${esc(full)}</div>`);
             }
             return;
           }
@@ -1277,10 +1345,22 @@
       } else if (raw.startsWith('+') || raw.startsWith('@')) {
         plPush(PL.cur, `<div class="er-cmd">${esc(raw)}</div>`);
         sendCmd(raw);
+      } else if (PL.cur !== 'room' && (raw.startsWith(':') || raw.startsWith(';'))) {
+        const curCh = PL.ch.find((c) => c.k === PL.cur);
+        if (curCh && curCh.alias) {
+          sendCmd(`${curCh.alias} ${raw}`);
+        } else {
+          sendCmd('pose ' + raw.slice(1).trim());
+        }
       } else if (raw.startsWith(':')) {
         sendCmd('pose ' + raw.slice(1).trim());
       } else if (raw.startsWith('"')) {
-        sendCmd('say ' + raw.slice(1).trim());
+        const curCh = PL.cur !== 'room' ? PL.ch.find((c) => c.k === PL.cur) : null;
+        if (curCh && curCh.alias) {
+          sendCmd(`${curCh.alias} ${raw.slice(1).trim()}`);
+        } else {
+          sendCmd('say ' + raw.slice(1).trim());
+        }
       } else if (PL.mode === 'page') {
         if (!PL.lastPageFrom) {
           plPush(PL.cur, '<div class="er-sys" data-tag="PAGE">No recent incoming page. Type @handle message.</div>');
