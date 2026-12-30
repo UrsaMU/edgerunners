@@ -1033,7 +1033,39 @@ button.danger:hover, .btn-danger:hover {
 }
 
 .ed-wiki-inline-compact .ed-wt-head {
-  margin-bottom: 0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 !important;
+}
+
+.ed-wiki-inline-compact .ed-wt-head > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  margin: 0 !important;
+}
+
+.ed-wm-hacts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin: 0 !important;
+}
+
+.ed-wt-head button,
+.ed-wiki-inline-compact .ed-wi-lib {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 28px !important;
+  padding: 0 11px !important;
+  margin: 0 !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
 }
 
 .ed-wiki-inline-compact .ed-wi-msg {
