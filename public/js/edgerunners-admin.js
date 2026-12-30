@@ -1387,6 +1387,29 @@
       headerActions.prepend(liveLink);
     }
 
+    if (!form.dataset.edMetaInit) {
+      const tagsLabel = form.querySelector('label[for="edit-tags"]');
+      const grid = form.querySelector('.db-edit-grid');
+      const lockLabel = grid?.querySelector('label[for="edit-lock"]');
+      if (tagsLabel && grid && lockLabel) {
+        form.dataset.edMetaInit = '1';
+        grid.classList.add('ed-edit-meta');
+
+        const topRow = document.createElement('div');
+        topRow.className = 'ed-edit-meta-top';
+
+        const flagsGrid = document.createElement('div');
+        flagsGrid.className = 'ed-edit-flags';
+
+        const chkRows = Array.from(grid.querySelectorAll(':scope > .chk-row'));
+        topRow.appendChild(tagsLabel);
+        topRow.appendChild(lockLabel);
+        chkRows.forEach((row) => flagsGrid.appendChild(row));
+        grid.appendChild(topRow);
+        grid.appendChild(flagsGrid);
+      }
+    }
+
     if (form.dataset.edFeatureInit) return;
     form.dataset.edFeatureInit = '1';
     mountWikiFeatureImage(form, {

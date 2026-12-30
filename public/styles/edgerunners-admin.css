@@ -759,6 +759,58 @@ button.danger:hover, .btn-danger:hover {
   }
 }
 
+#main-editor .db-edit-grid.ed-edit-meta {
+  display: flex !important;
+  flex-direction: column;
+  gap: 14px;
+  margin: 14px 0 !important;
+  padding: 16px 18px !important;
+  background: rgba(5, 8, 16, 0.85) !important;
+  border: 1px solid rgba(0, 240, 255, 0.28) !important;
+  border-radius: 0 !important;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+
+#main-editor .ed-edit-meta-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
+  gap: 16px 20px;
+  align-items: start;
+}
+
+#main-editor .ed-edit-meta-top > label {
+  margin: 0 !important;
+  min-width: 0;
+}
+
+#main-editor .ed-edit-meta-top select,
+#main-editor .ed-edit-meta-top input {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+#main-editor .ed-edit-flags {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(0, 240, 255, 0.22);
+}
+
+#main-editor .ed-edit-flags .chk-row {
+  margin: 0 !important;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+@media (max-width: 768px) {
+  #main-editor .ed-edit-meta-top,
+  #main-editor .ed-edit-flags {
+    grid-template-columns: 1fr;
+  }
+}
+
 #main-editor .wiki-media-panel {
   display: none !important;
 }
