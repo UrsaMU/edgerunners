@@ -489,7 +489,12 @@ export function installEdgerunnersLookCommand(): void {
     category: "Edgerunners",
     help: "look [<target>] -- Look at the current room, a player, or an object.",
     exec: async (u: IUrsamuSDK) => {
-      await execLook(u);
+      // Force text look output so both telnet and the /play web client
+      // (which parses room headers into .er-room plates) receive text.
+      const textSdk = u.clientType === "web"
+        ? Object.create(u, { clientType: { value: "telnet" } })
+        : u;
+      await execLook(textSdk);
     },
   });
 
