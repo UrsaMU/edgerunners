@@ -940,8 +940,75 @@
       plPush('room', `<div class="er-room er-player-card" data-name="${esc(p.name)}" data-area="${esc(p.role || 'Edgerunner')}"${imgAttr}>${paras}${invHtml}</div>`);
     };
 
+    const renderInlineSheet = (uData) => {
+      const cpr = uData?.cpr || {};
+      const stats = cpr.stats || {};
+      const getStat = (k) => Number(stats[k] ?? stats[k.toUpperCase()] ?? 0);
+      const baseEmp = Number(stats.empBase ?? stats.EMP ?? stats.emp ?? getStat('emp'));
+      const hl = cpr.humanityLoss != null ? Number(cpr.humanityLoss) : (cpr.hl != null ? Number(cpr.hl) : null);
+      const humMax = Number(cpr.humanity?.max ?? Math.max(10, baseEmp * 10));
+      const humCur = hl != null
+        ? Math.max(0, humMax - hl)
+        : Number(cpr.humanity?.current ?? cpr.hum ?? humMax);
+      const curEmp = Number.isFinite(Number(stats.emp)) && hl == null
+        ? Number(stats.emp)
+        : Math.floor(Math.max(0, humCur) / 10);
+      const hpObj = (cpr.hp && typeof cpr.hp === 'object') ? cpr.hp : null;
+      const maxHp = Math.max(1, Number(hpObj?.max ?? cpr.maxHp ?? cpr.max_hp ?? 40));
+      const curHp = Math.max(0, Number(hpObj?.current ?? (typeof cpr.hp === 'number' ? cpr.hp : maxHp)));
+      const luckMax = getStat('luck');
+      const luckCur = Number(cpr.luckPool?.current ?? cpr.luck ?? luckMax);
+      const bodyVal = getStat('body');
+      const eb = Number(cpr.eb ?? cpr.eddies ?? 0);
+      const role = String(cpr.role || chr.role || 'Edgerunner');
+      const ability = String(cpr.roleAbility || cpr.role_ability || chr.ability || 'Interface');
+      const rank = Number(cpr.roleRank ?? cpr.role_rank ?? chr.rank ?? 0);
+      const armor = cpr.armor || {};
+      const spHead = Number(armor.head ?? 0);
+      const spBody = Number(armor.body ?? 0);
+
+      const statKeys = ['int', 'ref', 'dex', 'tech', 'cool', 'will', 'luck', 'move', 'body', 'emp'];
+      const statCells = statKeys.map((k) => {
+        const v = k === 'emp' ? curEmp : getStat(k);
+        return `<div class="er-sh-st"><span>${k.toUpperCase()}</span><b>${esc(v)}</b></div>`;
+      }).join('');
+
+      const eqGear = (Array.isArray(cpr.gear) ? cpr.gear : [])
+        .filter((g) => g && g.equipped && g.name)
+        .map((g) => esc(g.name));
+
+      const sheetHref = `/characters/${encodeURIComponent(uData?.name || meHandle())}`;
+      const wounded = curHp <= Math.floor(maxHp / 2) ? ' (WOUNDED)' : '';
+      const html = `
+        <div class="er-room er-sheet-card" data-name="${esc(uData?.name || meHandle())}" data-area="${esc(`${role} // ${ability} ${rank}`)}">
+          <div class="er-sh-vitals">
+            <div class="er-sh-v"><span>HP</span><b>${curHp}/${maxHp}${wounded}</b></div>
+            <div class="er-sh-v"><span>HUM</span><b>${humCur}/${humMax} (EMP ${curEmp})</b></div>
+            <div class="er-sh-v"><span>LUCK</span><b>${luckCur}/${luckMax}</b></div>
+            <div class="er-sh-v"><span>SP</span><b>H:${spHead} / B:${spBody}</b></div>
+            <div class="er-sh-v"><span>DEATH</span><b>&lt; ${bodyVal}</b></div>
+            <div class="er-sh-v"><span>EDDIES</span><b>${eb} eb</b></div>
+          </div>
+          <div class="er-sh-stats">${statCells}</div>
+          ${eqGear.length ? `<div class="er-inv-list"><div class="er-inv-row"><b>Equipped</b><span>${eqGear.join(', ')}</span></div></div>` : ''}
+          <div class="er-sh-foot"><a class="er-sh-link" href="${sheetHref}">Open Full +sheet &rarr;</a></div>
+        </div>
+      `;
+      plPush(PL.cur, html);
+    };
+
     const sendCmd = (cmd) => {
       const trimmed = String(cmd || '').trim();
+      if (/^\+sheet$/i.test(trimmed)) {
+        api('/api/edgerunners/me').then((r) => {
+          if (r.ok && r.data?.user) {
+            renderInlineSheet(r.data.user);
+          } else {
+            toast('Could not load +sheet.');
+          }
+        });
+        return;
+      }
       const lookM = /^(?:l|look)\s+([^=]+)$/i.exec(trimmed);
       if (lookM && !lookM[1].includes('/')) {
         api('/api/edgerunners/look?target=' + encodeURIComponent(lookM[1].trim())).then((r) => {
