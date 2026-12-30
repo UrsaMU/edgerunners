@@ -175,8 +175,8 @@ main:has(.jb-gate)::before{content:"";position:fixed;inset:0;background:linear-g
 .pl-pname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl-dbref{margin-left:2px;font-weight:400;color:var(--mut);font-size:11px}
 .mc-h{font-weight:700}
-.mc-r{color:#ff2a6d}.mc-g{color:#5dff9a}.mc-y{color:#fcee0a}.mc-b{color:#5da9ff}
-.mc-m{color:#ff6bff}.mc-c{color:#00f0ff}.mc-w{color:#eef6fc}.mc-x{color:#8a9bb0}
+.pl-pp b .mc-r,.mc-r{color:#ff2a6d}.pl-pp b .mc-g,.mc-g{color:#5dff9a}.pl-pp b .mc-y,.mc-y{color:#fcee0a}.pl-pp b .mc-b,.mc-b{color:#5da9ff}
+.pl-pp b .mc-m,.mc-m{color:#ff6bff}.pl-pp b .mc-c,.mc-c{color:#00f0ff}.pl-pp b .mc-w,.mc-w{color:#eef6fc}.pl-pp b .mc-x,.mc-x{color:#8a9bb0}
 .er-exits{display:flex;flex-wrap:wrap;gap:6px}
 .er-exits button,.pl-exits button{min-height:36px;padding:0 12px;border:0;background:rgba(0,240,255,.1);box-shadow:inset 0 0 0 1px rgba(0,240,255,.5);color:var(--c);font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
 .er-exits button:hover,.pl-exits button:hover{background:rgba(0,240,255,.25);color:#fff}
@@ -240,7 +240,7 @@ main:has(.jb-gate)::before{content:"";position:fixed;inset:0;background:linear-g
 .pl-pp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;width:100%;padding:5px 8px;border:0;background:none;text-align:left;color:inherit;cursor:pointer}
 .pl-pp:hover{background:rgba(0,240,255,.08)}
 .pl-pp b{font:600 13px var(--mono);color:#eef5fb;letter-spacing:.04em}.pl-pp.me b{color:var(--y)}
-.pl-pp span{grid-column:1/-1;min-width:0;font-size:12px;line-height:1.4;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-pp>span{grid-column:1/-1;min-width:0;font-size:12px;line-height:1.4;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pl-pp em{white-space:nowrap}
 .pl-pp em{grid-row:1;grid-column:2;align-self:baseline;font:11px var(--mono);font-style:normal;color:var(--mut)}
 .pl-hc{margin-left:6px;color:var(--mut);letter-spacing:.1em}
