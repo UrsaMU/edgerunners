@@ -1097,13 +1097,6 @@ export async function edgerunnersApiHandler(
     if (!feUser?.isStaff) {
       return json({ ok: false, msg: "Staff access required." }, 403);
     }
-    // deno-lint-ignore no-explicit-any
-    let body: any = {};
-    try {
-      body = await req.json();
-    } catch {
-      return json({ ok: false, msg: "Invalid JSON body." }, 400);
-    }
     const hiddenSections = Array.isArray(body?.hiddenSections)
       ? [...new Set<string>(
         body.hiddenSections

@@ -1412,6 +1412,7 @@ export async function renderHelpPage(
 
   const activeSec = (url.searchParams.get("section") || "").trim().toLowerCase();
   const q = (url.searchParams.get("q") || url.searchParams.get("search") || "").trim();
+  const showAll = url.searchParams.get("all") === "1";
 
   const isTopicRoute = path !== "/help" && path.startsWith("/help/");
   const rawTopicName = isTopicRoute ? decodeURIComponent(path.slice("/help/".length)).trim() : "";
@@ -1456,9 +1457,9 @@ export async function renderHelpPage(
   const sidebarHtml = `${pinnedPortlet}<div class="portlet">
     <h3>SECTIONS</h3>
     <ul>
-      <li><a class="ed-sb-link" href="/help"${
-    !currentSec && !q && !isTopicRoute ? ' aria-current="page"' : ""
-  }><span class="ed-sb-label">All Categories</span><span class="ed-sb-cnt">${visible.length}</span></a></li>
+      <li><a class="ed-sb-link" href="/help?all=1"${
+    showAll && !currentSec && !q && !isTopicRoute ? ' aria-current="page"' : ""
+  }><span class="ed-sb-label">All Categories</span><span class="ed-sb-cnt">${sortedSections.length}</span></a></li>
       ${
     sidebarSections.map((sec) => {
       const cnt = secCounts.get(sec) || 0;
@@ -1542,11 +1543,15 @@ export async function renderHelpPage(
   }
   filtered.sort((a, b) => a.name.localeCompare(b.name));
 
+  const shownSections = showAll ? sortedSections : sidebarSections;
+
   const headerLabel = q
     ? `HELP // SEARCH: "${esc(q)}" (${filtered.length})`
     : activeSec
     ? `HELP // ${esc(activeSec.toUpperCase())} (${filtered.length})`
-    : `HELP // CATEGORIES (${sortedSections.length})`;
+    : showAll
+    ? `HELP // ALL CATEGORIES (${shownSections.length})`
+    : `HELP // CATEGORIES (${shownSections.length})`;
 
   let bodyHtml = "";
   if (!activeSec && !q) {
@@ -1556,7 +1561,7 @@ export async function renderHelpPage(
       if (!bySec.has(sec)) bySec.set(sec, []);
       bySec.get(sec)!.push(t);
     }
-    const catCards = sortedSections.map((sec) => {
+    const catCards = shownSections.map((sec) => {
       const list = (bySec.get(sec) || []).sort((a, b) => a.name.localeCompare(b.name));
       const preview = list.slice(0, 4).map((t) => t.name).join(", ");
       return `<a class="ed-help-cat" href="/help?section=${encodeURIComponent(sec)}">
@@ -1567,9 +1572,21 @@ export async function renderHelpPage(
         <div class="ed-help-cat-prev">${esc(preview)}${list.length > 4 ? ", ..." : ""}</div>
       </a>`;
     }).join("");
+    const toggleLink = showAll
+      ? `<a class="ed-help-back" href="/help">&lsaquo; Selected Categories</a>`
+      : sidebarSections.length < sortedSections.length
+      ? `<a class="ed-help-back" href="/help?all=1">All Categories (${sortedSections.length}) &rsaquo;</a>`
+      : "";
     bodyHtml = `<div class="dp-section">
-      <div class="dp-sec-label">${headerLabel}</div>
-      <div class="ed-help-cats">${catCards}</div>
+      <div class="ed-help-hud ed-help-subhud">
+        <div class="dp-sec-label">${headerLabel}</div>
+        ${toggleLink}
+      </div>
+      ${
+      catCards
+        ? `<div class="ed-help-cats">${catCards}</div>`
+        : `<p>No categories selected for display. <a href="/help?all=1">View all categories</a>.</p>`
+    }
     </div>`;
   } else {
     const tilesHtml = filtered.length
@@ -1577,7 +1594,7 @@ export async function renderHelpPage(
         const secShort = String(t.section || "gen").toUpperCase();
         return `<a class="ed-help-tile" href="/help/${encodeURIComponent(t.name)}" title="${esc(t.name)} (${esc(secShort)})">
           <span class="ed-help-tname">${esc(t.name)}</span>
-          <span class="ed-help-tsec">${esc(secShort)}</span>
+          ${!activeSec ? `<span class="ed-help-tsec">${esc(secShort)}</span>` : ""}
         </a>`;
       }).join("")
       : `<p>No matching help topics found. <a href="/help">Reset filter</a></p>`;
