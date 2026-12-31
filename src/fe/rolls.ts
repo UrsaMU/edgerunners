@@ -2,7 +2,7 @@
  * Edgerunners roll extensions: erm-style /roll & +roll shorthand,
  * luck spend, NdX+mod, and +damage / /damage.
  */
-import { addCmd, dbojs, registerCmdMiddleware } from "@ursamu/mush";
+import { addCmd, registerCmdMiddleware } from "@ursamu/mush";
 import type { IUrsamuSDK } from "@ursamu/mush";
 
 type StatKey =
@@ -448,20 +448,6 @@ export function registerRollCommands(): void {
     help: "+damage [<weapon|brawl>] -- Roll weapon or brawl damage (Nd6).",
     exec: (u: IUrsamuSDK) => {
       execDamage(u, u.cmd.args[0] ?? "");
-    },
-  });
-
-  addCmd({
-    name: "+shortdesc",
-    pattern: /^\+shortdesc(?:\s+(.*))?$/i,
-    lock: "connected",
-    category: "Character",
-    help: "+shortdesc [<text>|clear] -- Set or clear your short room description.",
-    exec: async (u: IUrsamuSDK) => {
-      const raw = (u.cmd.args[0] ?? "").trim();
-      const next = !raw || raw.toLowerCase() === "clear" ? "" : raw.slice(0, 160);
-      await dbojs.modify({ id: u.me.id }, "$set", { "data.shortdesc": next });
-      u.send(next ? `Shortdesc set: ${next}` : "Shortdesc cleared.");
     },
   });
 }

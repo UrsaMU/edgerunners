@@ -9,32 +9,38 @@
     "jsr:@std/internal@0.224": "0.224.0",
     "jsr:@std/path@0.224": "0.224.0",
     "jsr:@std/semver@1": "1.0.8",
-    "jsr:@ursamu/bbs@^1.1.1": "1.1.2",
-    "jsr:@ursamu/builder@^1.3.8": "1.3.10",
+    "jsr:@ursamu/bbs@1.2.1": "1.2.1",
+    "jsr:@ursamu/builder@1.3.10": "1.3.10",
+    "jsr:@ursamu/channels@1.2.4": "1.2.4",
+    "jsr:@ursamu/combat@0.8.1": "0.8.1",
     "jsr:@ursamu/combat@~0.8.1": "0.8.1",
-    "jsr:@ursamu/core@^1.0.6": "1.0.6",
-    "jsr:@ursamu/core@~0.1.6": "0.1.6",
-    "jsr:@ursamu/cyberpunk-plugin@^1.0.1": "1.0.1",
+    "jsr:@ursamu/core@1": "1.0.6",
+    "jsr:@ursamu/core@1.0.0": "1.0.0",
+    "jsr:@ursamu/core@1.0.6": "1.0.6",
+    "jsr:@ursamu/cyberpunk-plugin@1.0.1": "1.0.1",
     "jsr:@ursamu/help@1": "1.3.1",
+    "jsr:@ursamu/help@1.3.1": "1.3.1",
     "jsr:@ursamu/help@^1.0.1": "1.3.1",
     "jsr:@ursamu/help@^1.2.1": "1.3.1",
     "jsr:@ursamu/help@^1.3.1": "1.3.1",
+    "jsr:@ursamu/jobs@1.2.0": "1.2.0",
     "jsr:@ursamu/jobs@^1.1.2": "1.2.0",
+    "jsr:@ursamu/mail@2.9.5": "2.9.5",
     "jsr:@ursamu/mail@^2.5.0": "2.9.5",
-    "jsr:@ursamu/mail@^2.7.0": "2.9.5",
-    "jsr:@ursamu/map-plugin@^3.2.1": "3.2.1",
+    "jsr:@ursamu/map-plugin@3.2.1": "3.2.1",
     "jsr:@ursamu/mush@1": "1.0.40",
+    "jsr:@ursamu/mush@1.0.40": "1.0.40",
     "jsr:@ursamu/mush@^1.0.4": "1.0.40",
-    "jsr:@ursamu/mush@^1.0.40": "1.0.40",
-    "jsr:@ursamu/mush@~0.1.3": "0.1.30",
     "jsr:@ursamu/mushcode@0.7": "0.7.0",
     "jsr:@ursamu/notes@0.1": "0.1.0",
+    "jsr:@ursamu/notes@0.1.0": "0.1.0",
+    "jsr:@ursamu/site@0.1.96": "0.1.96",
     "jsr:@ursamu/site@~0.1.5": "0.1.96",
     "jsr:@ursamu/site@~0.1.96": "0.1.96",
-    "jsr:@ursamu/vendor-plugin@^1.1.0": "1.1.0",
-    "jsr:@ursamu/web@~0.2.83": "0.2.83",
+    "jsr:@ursamu/vendor-plugin@1.1.0": "1.1.0",
+    "jsr:@ursamu/web@0.2.83": "0.2.83",
+    "jsr:@ursamu/wiki@0.2.9": "0.2.9",
     "jsr:@ursamu/wiki@~0.2.2": "0.2.9",
-    "jsr:@ursamu/wiki@~0.2.9": "0.2.9",
     "jsr:@zaubrik/djwt@^3.0.2": "3.0.2",
     "npm:@digibear/tags@1.0.0": "1.0.0",
     "npm:@electric-sql/pglite@~0.5.2": "0.5.17",
@@ -88,12 +94,12 @@
     "@std/semver@1.0.8": {
       "integrity": "dc830e8b8b6a380c895d53fbfd1258dc253704ca57bbe1629ac65fd7830179b7"
     },
-    "@ursamu/bbs@1.1.2": {
-      "integrity": "905060091be3b3dde0e9b0cd2b879cc121f43c683181d58058b736e07499df11",
+    "@ursamu/bbs@1.2.1": {
+      "integrity": "8259b50213b59604367697e6fc755922452fa1811da963f9f638639015c7f26f",
       "dependencies": [
         "jsr:@std/path",
         "jsr:@ursamu/help@^1.0.1",
-        "jsr:@ursamu/jobs",
+        "jsr:@ursamu/jobs@^1.1.2",
         "jsr:@ursamu/mush@1"
       ]
     },
@@ -105,14 +111,23 @@
         "jsr:@ursamu/mush@1"
       ]
     },
+    "@ursamu/channels@1.2.4": {
+      "integrity": "0c7a82340a2f0f35e6e667ebabb40191d34ebf394cbaf553c2873a6a02e44235",
+      "dependencies": [
+        "jsr:@ursamu/core@1",
+        "jsr:@ursamu/core@1.0.0",
+        "jsr:@ursamu/help@^1.2.1",
+        "jsr:@ursamu/mush@1"
+      ]
+    },
     "@ursamu/combat@0.8.1": {
       "integrity": "a9e84ada15925960b0a73d6ab62b63a28928ed233df861503fd65d905bfe768e",
       "dependencies": [
-        "jsr:@ursamu/mush@~0.1.3"
+        "jsr:@ursamu/mush@1.0.40"
       ]
     },
-    "@ursamu/core@0.1.6": {
-      "integrity": "963c0108c7e5bb2737680629998a43a701b38c4e6285c6165eb486ac69232e4a",
+    "@ursamu/core@1.0.0": {
+      "integrity": "b1bfb7712982a00a259425699dcdd9b32ed9d6e2b32f9728bd6185e7becfb743",
       "dependencies": [
         "jsr:@std/path",
         "jsr:@std/semver",
@@ -134,11 +149,11 @@
     "@ursamu/cyberpunk-plugin@1.0.1": {
       "integrity": "7d60eff56669732d03d824dbbaaebad0250cdc9183b088bb48c07da6023563c8",
       "dependencies": [
-        "jsr:@ursamu/combat",
+        "jsr:@ursamu/combat@~0.8.1",
         "jsr:@ursamu/help@^1.3.1",
-        "jsr:@ursamu/jobs",
-        "jsr:@ursamu/mush@^1.0.40",
-        "jsr:@ursamu/notes",
+        "jsr:@ursamu/jobs@^1.1.2",
+        "jsr:@ursamu/mush@1.0.40",
+        "jsr:@ursamu/notes@0.1",
         "jsr:@ursamu/site@~0.1.96"
       ]
     },
@@ -170,28 +185,13 @@
         "jsr:@ursamu/mush@^1.0.4"
       ]
     },
-    "@ursamu/mush@0.1.30": {
-      "integrity": "97411714828810f0ff9067a6fc5292b57ce238123a2916aa2875e7da239c9811",
-      "dependencies": [
-        "jsr:@std/dotenv",
-        "jsr:@std/fs",
-        "jsr:@std/path",
-        "jsr:@ursamu/core@~0.1.6",
-        "jsr:@ursamu/mushcode",
-        "npm:@digibear/tags",
-        "npm:@ursamu/parser",
-        "npm:bcryptjs",
-        "npm:quickjs-emscripten",
-        "npm:sucrase@3.35.0"
-      ]
-    },
     "@ursamu/mush@1.0.40": {
       "integrity": "2ce3d65785a435a23d5d0b33f6ed07a099d26906ea53ea2c9d1f232e4a690429",
       "dependencies": [
         "jsr:@std/dotenv",
         "jsr:@std/fs",
         "jsr:@std/path",
-        "jsr:@ursamu/core@^1.0.6",
+        "jsr:@ursamu/core@1.0.6",
         "jsr:@ursamu/mushcode",
         "npm:@digibear/tags",
         "npm:@ursamu/parser",
@@ -208,7 +208,7 @@
       "integrity": "22756ae43fc37dc8deb559d714e9e529e41c81c406c07bde80c39040d41a5243",
       "dependencies": [
         "jsr:@ursamu/help@^1.3.1",
-        "jsr:@ursamu/mush@^1.0.40"
+        "jsr:@ursamu/mush@1.0.40"
       ]
     },
     "@ursamu/site@0.1.96": {
@@ -223,14 +223,14 @@
       "integrity": "fffbe4eba5399320ed951a19b520783df941138d5e598ff4a71916a55ff7f6cf",
       "dependencies": [
         "jsr:@ursamu/help@^1.3.1",
-        "jsr:@ursamu/mush@^1.0.40"
+        "jsr:@ursamu/mush@1.0.40"
       ]
     },
     "@ursamu/web@0.2.83": {
       "integrity": "13e5dac5f56db6414c7a2c3c909fae2846fdaa9038cbc24134cf153ec3927ef0",
       "dependencies": [
         "jsr:@std/path",
-        "jsr:@ursamu/jobs",
+        "jsr:@ursamu/jobs@^1.1.2",
         "jsr:@ursamu/mush@1",
         "jsr:@ursamu/site@~0.1.5",
         "jsr:@ursamu/wiki@~0.2.2"
@@ -622,23 +622,23 @@
       "jsr:@std/path@0.224",
       "jsr:@std/semver@1",
       "jsr:@std/testing@^1.0.17",
-      "jsr:@ursamu/bbs@^1.1.1",
-      "jsr:@ursamu/builder@^1.3.8",
-      "jsr:@ursamu/channels@^1.3.0",
-      "jsr:@ursamu/combat@~0.8.1",
-      "jsr:@ursamu/core@^1.0.6",
-      "jsr:@ursamu/cyberpunk-plugin@^1.0.1",
-      "jsr:@ursamu/help@^1.3.1",
-      "jsr:@ursamu/jobs@^1.1.2",
-      "jsr:@ursamu/mail@^2.7.0",
-      "jsr:@ursamu/map-plugin@^3.2.1",
-      "jsr:@ursamu/mush@^1.0.40",
-      "jsr:@ursamu/mushcode@0.7",
-      "jsr:@ursamu/notes@0.1",
-      "jsr:@ursamu/site@~0.1.96",
-      "jsr:@ursamu/vendor-plugin@^1.1.0",
-      "jsr:@ursamu/web@~0.2.83",
-      "jsr:@ursamu/wiki@~0.2.9",
+      "jsr:@ursamu/bbs@1.2.1",
+      "jsr:@ursamu/builder@1.3.10",
+      "jsr:@ursamu/channels@1.2.4",
+      "jsr:@ursamu/combat@0.8.1",
+      "jsr:@ursamu/core@1.0.6",
+      "jsr:@ursamu/cyberpunk-plugin@1.0.1",
+      "jsr:@ursamu/help@1.3.1",
+      "jsr:@ursamu/jobs@1.2.0",
+      "jsr:@ursamu/mail@2.9.5",
+      "jsr:@ursamu/map-plugin@3.2.1",
+      "jsr:@ursamu/mush@1.0.40",
+      "jsr:@ursamu/mushcode@0.7.0",
+      "jsr:@ursamu/notes@0.1.0",
+      "jsr:@ursamu/site@0.1.96",
+      "jsr:@ursamu/vendor-plugin@1.1.0",
+      "jsr:@ursamu/web@0.2.83",
+      "jsr:@ursamu/wiki@0.2.9",
       "jsr:@zaubrik/djwt@^3.0.2",
       "npm:@digibear/tags@1.0.0",
       "npm:@electric-sql/pglite@~0.5.2",

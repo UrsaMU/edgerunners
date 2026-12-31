@@ -1,0 +1,19 @@
+{
+  "configured": true,
+  "hiddenSections": [
+    "authentication",
+    "character",
+    "building",
+    "channel",
+    "cyberpunk-red",
+    "cpr",
+    "object",
+    "overview",
+    "preferences",
+    "scripting",
+    "system",
+    "wiki",
+    "softcode"
+  ],
+  "pinnedTopics": []
+}

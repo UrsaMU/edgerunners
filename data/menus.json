@@ -1,0 +1,184 @@
+{
+  "publicMenu": [
+    {
+      "id": "datapool",
+      "label": "Data Pool",
+      "href": "/wiki",
+      "visibility": "all",
+      "enabled": true
+    },
+    {
+      "id": "pub-1798723409124",
+      "label": "Help",
+      "href": "/help",
+      "visibility": "all",
+      "enabled": true
+    },
+    {
+      "id": "characters",
+      "label": "Characters",
+      "href": "/characters",
+      "visibility": "all",
+      "enabled": true
+    },
+    {
+      "id": "play",
+      "label": "Play",
+      "href": "/play",
+      "visibility": "all",
+      "enabled": true
+    },
+    {
+      "id": "jackin",
+      "label": "Jack In",
+      "href": "/login",
+      "visibility": "guest",
+      "enabled": true
+    }
+  ],
+  "adminMenu": [
+    {
+      "id": "dashboard",
+      "label": "Dashboard",
+      "enabled": true
+    },
+    {
+      "id": "wiki",
+      "label": "Wiki",
+      "enabled": true
+    },
+    {
+      "id": "jobs",
+      "label": "Jobs",
+      "enabled": true
+    },
+    {
+      "id": "db",
+      "label": "Database",
+      "enabled": true
+    },
+    {
+      "id": "bbs",
+      "label": "Boards",
+      "enabled": true
+    },
+    {
+      "id": "map",
+      "label": "Map",
+      "enabled": false
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "enabled": true
+    }
+  ],
+  "publicUserMenu": [
+    {
+      "id": "sheet",
+      "label": "My +sheet",
+      "href": "{sheet}",
+      "condition": "all",
+      "enabled": true
+    },
+    {
+      "id": "chargen",
+      "label": "Chargen",
+      "href": "/chargen",
+      "condition": "unapproved",
+      "enabled": true
+    },
+    {
+      "id": "cyberdeck",
+      "label": "Cyberdeck",
+      "href": "/deck",
+      "condition": "netrunner",
+      "enabled": true
+    },
+    {
+      "id": "messages",
+      "label": "Messages",
+      "href": "/messages",
+      "condition": "all",
+      "enabled": true
+    },
+    {
+      "id": "requests",
+      "label": "Requests",
+      "href": "/jobs",
+      "condition": "all",
+      "enabled": true
+    },
+    {
+      "id": "admin",
+      "label": "Admin",
+      "href": "/admin/",
+      "condition": "staff",
+      "enabled": true
+    }
+  ],
+  "adminUserMenu": [
+    {
+      "id": "home",
+      "label": "Public Home",
+      "href": "/",
+      "enabled": true
+    },
+    {
+      "id": "datapool",
+      "label": "Data Pool",
+      "href": "/wiki",
+      "enabled": true
+    },
+    {
+      "id": "play",
+      "label": "Play Grid",
+      "href": "/play",
+      "enabled": true
+    },
+    {
+      "id": "characters",
+      "label": "Characters",
+      "href": "/characters",
+      "enabled": true
+    },
+    {
+      "id": "sheet",
+      "label": "My +sheet",
+      "href": "{sheet}",
+      "enabled": true
+    },
+    {
+      "id": "messages",
+      "label": "Messages",
+      "href": "/messages",
+      "enabled": true
+    },
+    {
+      "id": "requests",
+      "label": "Requests",
+      "href": "/jobs",
+      "enabled": true
+    },
+    {
+      "id": "settings",
+      "label": "Menu Settings",
+      "href": "/admin/settings",
+      "enabled": true
+    }
+  ],
+  "frontPage": {
+    "tag": "NIGHT CITY // 2045 // CYBERPUNK RED",
+    "title": "EDGERUNNERS",
+    "subtitle": "STYLE OVER SUBSTANCE. ATTITUDE IS EVERYTHING. LIVE ON THE EDGE.",
+    "lede": "A Cyberpunk RED text roleplaying grid set in the Time of the Red. Wire into Night City through your browser or telnet client.",
+    "primaryCtaLabel": "Jack In Now",
+    "secondaryCtaLabel": "Read the Feed",
+    "secondaryCtaHref": "/wiki",
+    "showUplink": true,
+    "uplinkHost": "[localhost]",
+    "uplinkPort": "[PORT]",
+    "showTicker": true,
+    "tickerText": "NIGHT CITY // 2045 // DATA POOL ONLINE // CHROME UP OR FLATLINE // URSAMU ENGINE // EDGERUNNERS //"
+  }
+}
