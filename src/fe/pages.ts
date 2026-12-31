@@ -1452,22 +1452,50 @@ export async function renderHelpPage(
     ? `HELP // SEARCH: "${esc(q)}" (${filtered.length})`
     : activeSec
     ? `HELP // ${esc(activeSec.toUpperCase())} (${filtered.length})`
-    : `HELP // COMMAND & SYSTEM INDEX (${filtered.length})`;
+    : `HELP // CATEGORIES (${sortedSections.length})`;
 
-  const tilesHtml = filtered.length
-    ? filtered.map((t) => {
-      const secShort = String(t.section || "gen").toUpperCase();
-      return `<a class="ed-help-tile" href="/help/${encodeURIComponent(t.name)}" title="${esc(t.name)} (${esc(secShort)})">
-        <span class="ed-help-tname">${esc(t.name)}</span>
-        <span class="ed-help-tsec">${esc(secShort)}</span>
+  let bodyHtml = "";
+  if (!activeSec && !q) {
+    const bySec = new Map<string, typeof visible>();
+    for (const t of visible) {
+      const sec = String(t.section || "general").toLowerCase();
+      if (!bySec.has(sec)) bySec.set(sec, []);
+      bySec.get(sec)!.push(t);
+    }
+    const catCards = sortedSections.map((sec) => {
+      const list = (bySec.get(sec) || []).sort((a, b) => a.name.localeCompare(b.name));
+      const preview = list.slice(0, 4).map((t) => t.name).join(", ");
+      return `<a class="ed-help-cat" href="/help?section=${encodeURIComponent(sec)}">
+        <div class="ed-help-cat-top">
+          <span class="ed-help-cat-name">${esc(sec.toUpperCase())}</span>
+          <span class="ed-help-cat-cnt">${list.length}</span>
+        </div>
+        <div class="ed-help-cat-prev">${esc(preview)}${list.length > 4 ? ", ..." : ""}</div>
       </a>`;
-    }).join("")
-    : `<p>No matching help topics found. <a href="/help">Reset filter</a></p>`;
+    }).join("");
+    bodyHtml = `<div class="dp-section">
+      <div class="dp-sec-label">${headerLabel}</div>
+      <div class="ed-help-cats">${catCards}</div>
+    </div>`;
+  } else {
+    const tilesHtml = filtered.length
+      ? filtered.map((t) => {
+        const secShort = String(t.section || "gen").toUpperCase();
+        return `<a class="ed-help-tile" href="/help/${encodeURIComponent(t.name)}" title="${esc(t.name)} (${esc(secShort)})">
+          <span class="ed-help-tname">${esc(t.name)}</span>
+          <span class="ed-help-tsec">${esc(secShort)}</span>
+        </a>`;
+      }).join("")
+      : `<p>No matching help topics found. <a href="/help">Reset filter</a></p>`;
 
-  const bodyHtml = `<div class="dp-section">
-    <div class="dp-sec-label">${headerLabel}</div>
-    <div class="ed-help-grid">${tilesHtml}</div>
-  </div>`;
+    bodyHtml = `<div class="dp-section">
+      <div class="ed-help-hud ed-help-subhud">
+        <a class="ed-help-back" href="/help">&lsaquo; All Categories</a>
+        <div class="dp-sec-label">${headerLabel}</div>
+      </div>
+      <div class="ed-help-grid">${tilesHtml}</div>
+    </div>`;
+  }
 
   return htmlRes(
     renderShell({
