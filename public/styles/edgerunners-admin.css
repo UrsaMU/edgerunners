@@ -3516,10 +3516,20 @@ article#main-db.dash-browser {
 }
 
 @media (max-width: 720px) {
+  #main-help .dash-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  #main-help .pages-toolbar {
+    flex-wrap: wrap;
+  }
   #main-help table.dash-table th:nth-child(3),
   #main-help table.dash-table td:nth-child(3),
   #main-help table.dash-table th:nth-child(4),
   #main-help table.dash-table td:nth-child(4) {
     display: none;
+  }
+  #main-help table.dash-table td.row-open {
+    width: 72px;
   }
 }
