@@ -148,11 +148,12 @@ export function renderShell(opts: ShellOpts): string {
     const isHelp = opts.path === "/help" || opts.path.startsWith("/help/");
     const tabLabel = isHelp ? "HELP" : "DATA POOL";
     const searchAction = isHelp ? "/help" : "/wiki";
+    const tabHref = isHelp ? "/help" : "/wiki";
     mainInner = `<div id="page2">
   <div class="wrap wiki">
     <div class="mw-body" id="mw-body">
       <div class="mw-tabs">
-        <div><ul><li class="selected"><a href="${esc(opts.path)}">${tabLabel}</a></li>${opts.wikiEditHref ? `<li><a href="${esc(opts.wikiEditHref)}">EDIT</a></li>` : ""}</ul></div>
+        <div><ul><li class="selected"><a href="${tabHref}">${tabLabel}</a></li>${opts.wikiEditHref ? `<li><a href="${esc(opts.wikiEditHref)}">EDIT</a></li>` : ""}</ul></div>
         <div class="mw-tabs-r">
           <form role="search" id="wsearch" action="${searchAction}">
             <div class="sx">
@@ -185,7 +186,7 @@ export function renderShell(opts: ShellOpts): string {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles/edgerunners.css?v=9">
+  <link rel="stylesheet" href="/styles/edgerunners.css?v=10">
   <link rel="stylesheet" href="/styles/edgerunners-play.css?v=22">
   ${opts.extraHead || ""}
 </head>
