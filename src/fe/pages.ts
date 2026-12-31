@@ -1364,25 +1364,84 @@ export async function renderHelpPage(
   const activeSec = (url.searchParams.get("section") || "").trim().toLowerCase();
   const q = (url.searchParams.get("q") || url.searchParams.get("search") || "").trim();
 
-  const sidebarHtml = `<div class="portlet">
-    <h3>HELP // SECTIONS</h3>
-    <ul>
-      <li${!activeSec && path === "/help" ? ' class="selected"' : ""}><a href="/help">All Topics (${visible.length})</a></li>
-      ${
-    sortedSections.map((sec) => {
-      const cnt = secCounts.get(sec) || 0;
-      const sel = activeSec === sec ? ' class="selected"' : "";
-      return `<li${sel}><a href="/help?section=${encodeURIComponent(sec)}">${esc(sec.toUpperCase())} (${cnt})</a></li>`;
-    }).join("")
+  const isTopicRoute = path !== "/help" && path.startsWith("/help/");
+  const rawTopicName = isTopicRoute ? decodeURIComponent(path.slice("/help/".length)).trim() : "";
+  const activeTopic = isTopicRoute
+    ? (visible.find((t) => t.name.toLowerCase() === rawTopicName.toLowerCase()) ||
+      await helpRegistry.lookup(rawTopicName))
+    : null;
+  const activeTopicAllowed = activeTopic &&
+    (user?.isStaff || String(activeTopic.section || "").toLowerCase() !== "admin");
+  const currentSec = activeTopicAllowed
+    ? String(activeTopic.section || "general").toLowerCase()
+    : activeSec;
+
+  const topSections = [...secCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 8)
+    .map(([s]) => s);
+  if (currentSec && secCounts.has(currentSec) && !topSections.includes(currentSec)) {
+    topSections.push(currentSec);
   }
+  topSections.sort((a, b) => a.localeCompare(b));
+
+  const quickNames = ["look", "say", "pose", "+sheet", "+roll", "+bbread", "@mail", "+jobs"];
+  const quickLinks = quickNames
+    .map((n) => visible.find((t) => t.name.toLowerCase() === n))
+    .filter((t): t is NonNullable<typeof t> => Boolean(t));
+
+  const sectionTopics = currentSec
+    ? visible
+      .filter((t) => String(t.section || "general").toLowerCase() === currentSec)
+      .sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+
+  const navPortlet = `<div class="portlet">
+    <h3>HELP</h3>
+    <ul>
+      <li><a class="ed-sb-link" href="/help"${!currentSec && !q && !isTopicRoute ? ' aria-current="page"' : ""}><span class="ed-sb-label">All Categories</span><span class="ed-sb-cnt">${visible.length}</span></a></li>
+      ${currentSec ? `<li><a class="ed-sb-link" href="/help?section=${encodeURIComponent(currentSec)}"${!isTopicRoute ? ' aria-current="page"' : ""}><span class="ed-sb-label">${esc(currentSec.toUpperCase())}</span><span class="ed-sb-cnt">${secCounts.get(currentSec) || 0}</span></a></li>` : ""}
     </ul>
   </div>`;
 
-  if (path !== "/help" && path.startsWith("/help/")) {
-    const rawName = decodeURIComponent(path.slice("/help/".length)).trim();
-    const topic = visible.find((t) => t.name.toLowerCase() === rawName.toLowerCase()) ||
-      await helpRegistry.lookup(rawName);
-    if (!topic || (!user?.isStaff && String(topic.section || "").toLowerCase() === "admin")) {
+  const topicsPortlet = sectionTopics.length
+    ? `<div class="portlet">
+      <h3>TOPICS</h3>
+      <ul class="ed-help-sb-scroll">
+        ${sectionTopics.map((t) => {
+          const isCur = activeTopicAllowed && t.name.toLowerCase() === activeTopic!.name.toLowerCase();
+          return `<li><a class="ed-sb-link" href="/help/${encodeURIComponent(t.name)}"${isCur ? ' aria-current="page"' : ""}><span class="ed-sb-label">${esc(t.name)}</span></a></li>`;
+        }).join("")}
+      </ul>
+    </div>`
+    : "";
+
+  const quickPortlet = !currentSec && quickLinks.length
+    ? `<div class="portlet">
+      <h3>QUICK</h3>
+      <ul>
+        ${quickLinks.map((t) => `<li><a class="ed-sb-link" href="/help/${encodeURIComponent(t.name)}"><span class="ed-sb-label">${esc(t.name)}</span></a></li>`).join("")}
+      </ul>
+    </div>`
+    : "";
+
+  const sectionsPortlet = `<div class="portlet">
+    <h3>SECTIONS</h3>
+    <ul>
+      ${topSections.map((sec) => {
+        const cnt = secCounts.get(sec) || 0;
+        const isCur = currentSec === sec;
+        return `<li><a class="ed-sb-link" href="/help?section=${encodeURIComponent(sec)}"${isCur ? ' aria-current="page"' : ""}><span class="ed-sb-label">${esc(sec.toUpperCase())}</span><span class="ed-sb-cnt">${cnt}</span></a></li>`;
+      }).join("")}
+    </ul>
+  </div>`;
+
+  const sidebarHtml = `${navPortlet}${topicsPortlet}${quickPortlet}${sectionsPortlet}`;
+
+  if (isTopicRoute) {
+    const rawName = rawTopicName;
+    const topic = activeTopic;
+    if (!topic || !activeTopicAllowed) {
       return htmlRes(
         renderShell({
           title: "Help Topic Not Found",
