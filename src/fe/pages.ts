@@ -382,6 +382,55 @@ export async function saveDataPoolSettings(
   );
 }
 
+export interface HelpSidebarSettings {
+  configured: boolean;
+  hiddenSections: string[];
+  pinnedTopics: string[];
+}
+
+const HELP_SIDEBAR_SETTINGS_PATH = join(
+  Deno.cwd(),
+  "data",
+  "help-sidebar.json",
+);
+
+export async function loadHelpSidebarSettings(): Promise<HelpSidebarSettings> {
+  const defaults: HelpSidebarSettings = {
+    configured: false,
+    hiddenSections: [],
+    pinnedTopics: [],
+  };
+  try {
+    const raw = await Deno.readTextFile(HELP_SIDEBAR_SETTINGS_PATH);
+    const parsed = JSON.parse(raw);
+    return {
+      configured: parsed?.configured === true,
+      hiddenSections: Array.isArray(parsed?.hiddenSections)
+        ? parsed.hiddenSections
+          .map((s: unknown) => String(s).trim().toLowerCase())
+          .filter(Boolean)
+        : [],
+      pinnedTopics: Array.isArray(parsed?.pinnedTopics)
+        ? parsed.pinnedTopics
+          .map((s: unknown) => String(s).trim())
+          .filter(Boolean)
+        : [],
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export async function saveHelpSidebarSettings(
+  next: HelpSidebarSettings,
+): Promise<void> {
+  await Deno.mkdir(join(Deno.cwd(), "data"), { recursive: true });
+  await Deno.writeTextFile(
+    HELP_SIDEBAR_SETTINGS_PATH,
+    JSON.stringify(next, null, 2),
+  );
+}
+
 function parseFrontmatter(raw: string): {
   meta: Record<string, string>;
   body: string;
@@ -1376,15 +1425,49 @@ export async function renderHelpPage(
     ? String(activeTopic.section || "general").toLowerCase()
     : activeSec;
 
-  const sidebarHtml = `<div class="portlet">
+  const helpSettings = await loadHelpSidebarSettings();
+  const hiddenSecSet = new Set(helpSettings.hiddenSections);
+  const sidebarSections = sortedSections.filter((sec) => !hiddenSecSet.has(sec));
+  const pinnedTopicItems = helpSettings.pinnedTopics
+    .map((name) =>
+      visible.find((t) => t.name.toLowerCase() === name.toLowerCase())
+    )
+    .filter((t): t is NonNullable<typeof t> => Boolean(t));
+
+  const pinnedPortlet = pinnedTopicItems.length
+    ? `<div class="portlet">
+      <h3>PINNED</h3>
+      <ul>
+        ${
+      pinnedTopicItems.map((t) => {
+        const isCur = activeTopicAllowed &&
+          t.name.toLowerCase() === activeTopic!.name.toLowerCase();
+        return `<li><a class="ed-sb-link" href="/help/${
+          encodeURIComponent(t.name)
+        }"${isCur ? ' aria-current="page"' : ""}><span class="ed-sb-label">${
+          esc(t.name)
+        }</span></a></li>`;
+      }).join("")
+    }
+      </ul>
+    </div>`
+    : "";
+
+  const sidebarHtml = `${pinnedPortlet}<div class="portlet">
     <h3>SECTIONS</h3>
     <ul>
-      <li><a class="ed-sb-link" href="/help"${!currentSec && !q && !isTopicRoute ? ' aria-current="page"' : ""}><span class="ed-sb-label">All Topics</span><span class="ed-sb-cnt">${visible.length}</span></a></li>
+      <li><a class="ed-sb-link" href="/help"${
+    !currentSec && !q && !isTopicRoute ? ' aria-current="page"' : ""
+  }><span class="ed-sb-label">All Categories</span><span class="ed-sb-cnt">${visible.length}</span></a></li>
       ${
-    sortedSections.map((sec) => {
+    sidebarSections.map((sec) => {
       const cnt = secCounts.get(sec) || 0;
       const isCur = currentSec === sec;
-      return `<li><a class="ed-sb-link" href="/help?section=${encodeURIComponent(sec)}"${isCur ? ' aria-current="page"' : ""}><span class="ed-sb-label">${esc(sec.toUpperCase())}</span><span class="ed-sb-cnt">${cnt}</span></a></li>`;
+      return `<li><a class="ed-sb-link" href="/help?section=${
+        encodeURIComponent(sec)
+      }"${isCur ? ' aria-current="page"' : ""}><span class="ed-sb-label">${
+        esc(sec.toUpperCase())
+      }</span><span class="ed-sb-cnt">${cnt}</span></a></li>`;
     }).join("")
   }
     </ul>

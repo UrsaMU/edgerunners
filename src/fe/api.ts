@@ -1,11 +1,14 @@
 import { join } from "@std/path";
 import { dbojs } from "@ursamu/mush";
 import { jobHooks, jobs } from "@ursamu/jobs";
+import { helpRegistry } from "jsr:@ursamu/help@^1.2.1";
 import { hasDeckInCpr, isApprovedCpr, isSafeAvatarUrl, resolveFeUser } from "./auth.ts";
 import {
   loadDataPoolSettings,
+  loadHelpSidebarSettings,
   loadWikiEntries,
   saveDataPoolSettings,
+  saveHelpSidebarSettings,
 } from "./pages.ts";
 import {
   DEFAULT_ADMIN_MENU,
@@ -1063,6 +1066,60 @@ export async function edgerunnersApiHandler(
       ...(categories ? { categories } : {}),
     };
     await saveDataPoolSettings(next);
+    return json({ ok: true, settings: next });
+  }
+
+  if (method === "GET" && path === "/api/edgerunners/help-sidebar-settings") {
+    if (!feUser?.isStaff) {
+      return json({ ok: false, msg: "Staff access required." }, 403);
+    }
+    const settings = await loadHelpSidebarSettings();
+    const allTopics = await helpRegistry.all();
+    const visible = allTopics.filter((t) => Boolean(t.name?.trim()));
+    const secCounts = new Map<string, number>();
+    for (const t of visible) {
+      const sec = String(t.section || "general").toLowerCase();
+      secCounts.set(sec, (secCounts.get(sec) || 0) + 1);
+    }
+    const sections = [...secCounts.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, count]) => ({ name, count }));
+    const topics = visible
+      .map((t) => ({
+        name: t.name,
+        section: String(t.section || "general").toLowerCase(),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return json({ ok: true, settings, sections, topics });
+  }
+
+  if (method === "POST" && path === "/api/edgerunners/help-sidebar-settings") {
+    if (!feUser?.isStaff) {
+      return json({ ok: false, msg: "Staff access required." }, 403);
+    }
+    // deno-lint-ignore no-explicit-any
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      return json({ ok: false, msg: "Invalid JSON body." }, 400);
+    }
+    const hiddenSections = Array.isArray(body?.hiddenSections)
+      ? [...new Set<string>(
+        body.hiddenSections
+          .map((s: unknown) => String(s).trim().toLowerCase())
+          .filter(Boolean),
+      )]
+      : [];
+    const pinnedTopics = Array.isArray(body?.pinnedTopics)
+      ? [...new Set<string>(
+        body.pinnedTopics
+          .map((s: unknown) => String(s).trim())
+          .filter(Boolean),
+      )]
+      : [];
+    const next = { configured: true, hiddenSections, pinnedTopics };
+    await saveHelpSidebarSettings(next);
     return json({ ok: true, settings: next });
   }
 

@@ -2109,6 +2109,231 @@
     });
   }
 
+  function mountHelpSidebarSettingsUI() {
+    const mainHelp = document.getElementById('main-help');
+    if (!mainHelp) return;
+    const header = mainHelp.querySelector('.dash-header');
+    const actions = mainHelp.querySelector('.dash-header-actions');
+    if (!header || !actions || actions.dataset.edHsbInit) return;
+    actions.dataset.edHsbInit = '1';
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'ed-dp-btn';
+    openBtn.textContent = 'Sidebar';
+    openBtn.setAttribute('aria-expanded', 'false');
+    actions.appendChild(openBtn);
+
+    let panel = document.getElementById('ed-help-sb-panel');
+    if (!panel) {
+      panel = document.createElement('section');
+      panel.id = 'ed-help-sb-panel';
+      panel.className = 'ed-job-panel';
+      panel.hidden = true;
+      panel.setAttribute('aria-label', 'Help Sidebar settings');
+      panel.innerHTML = `
+        <div class="ed-job-head">
+          <h2 class="ed-job-title">Help Sidebar Configuration</h2>
+          <button type="button" class="ed-job-close" aria-label="Close Help Sidebar settings">Close</button>
+        </div>
+        <form class="ed-job-form">
+          <div class="ed-dp-sec-wrap">
+            <div class="ed-hsb-headrow">
+              <div class="ed-dp-subhd">Sections in Sidebar <span class="muted">(unchecked sections stay under All Categories)</span></div>
+              <div class="ed-hsb-quickacts">
+                <button type="button" class="secondary outline ed-hsb-all">Show All</button>
+                <button type="button" class="secondary outline ed-hsb-top8">Top 8</button>
+                <button type="button" class="secondary outline ed-hsb-none">Hide All</button>
+              </div>
+            </div>
+            <div class="ed-hsb-grid"></div>
+          </div>
+          <div class="ed-hsb-pinned-wrap">
+            <div class="ed-dp-subhd">Pinned Topics in Sidebar <span class="muted">(optional)</span></div>
+            <div class="ed-dp-catadd">
+              <input type="text" class="ed-hsb-topicfilter" placeholder="Filter topics (e.g. look, +sheet, +roll)..." maxlength="60">
+              <select class="ed-hsb-topicpick"><option value="">+ Pin a topic...</option></select>
+            </div>
+            <div class="ed-hsb-pills"></div>
+          </div>
+          <div class="ed-job-foot">
+            <a class="ed-dp-preview" href="/help" target="_blank" rel="noopener">Open Help &gt;&gt;</a>
+            <div class="ed-job-btns">
+              <button type="button" class="ed-job-cancel">Cancel</button>
+              <button type="submit" class="ed-job-submit">Save Sidebar</button>
+            </div>
+          </div>
+          <p class="ed-job-msg" role="status" aria-live="polite" hidden></p>
+        </form>
+      `;
+      header.insertAdjacentElement('afterend', panel);
+    }
+
+    const form = panel.querySelector('.ed-job-form');
+    const grid = panel.querySelector('.ed-hsb-grid');
+    const filterInp = panel.querySelector('.ed-hsb-topicfilter');
+    const topicPick = panel.querySelector('.ed-hsb-topicpick');
+    const pillsWrap = panel.querySelector('.ed-hsb-pills');
+    const msgEl = panel.querySelector('.ed-job-msg');
+    const submitBtn = panel.querySelector('.ed-job-submit');
+
+    let allSections = [];
+    let allTopics = [];
+    let hiddenSet = new Set();
+    let pinnedList = [];
+
+    const showMsg = (text, isErr) => {
+      msgEl.textContent = text;
+      msgEl.className = `ed-job-msg ${isErr ? 'err' : 'ok'}`;
+      msgEl.hidden = false;
+    };
+
+    const renderGrid = () => {
+      grid.innerHTML = allSections.map((s) => {
+        const checked = !hiddenSet.has(s.name);
+        return `<label class="ed-hsb-chip${checked ? ' is-on' : ''}">
+          <span class="ed-hsb-chip-l">
+            <input type="checkbox" data-sec="${escHtml(s.name)}"${checked ? ' checked' : ''}>
+            <span class="ed-hsb-chip-name">${escHtml(s.name.toUpperCase())}</span>
+          </span>
+          <span class="ed-hsb-chip-cnt">${s.count}</span>
+        </label>`;
+      }).join('');
+    };
+
+    const renderTopicPicker = () => {
+      const q = (filterInp.value || '').trim().toLowerCase();
+      const pinnedLower = new Set(pinnedList.map((n) => n.toLowerCase()));
+      const matches = allTopics
+        .filter((t) => !pinnedLower.has(t.name.toLowerCase()))
+        .filter((t) => !q || t.name.toLowerCase().includes(q) || t.section.includes(q))
+        .slice(0, 80);
+      topicPick.innerHTML = '<option value="">+ Pin a topic...</option>' +
+        matches.map((t) => `<option value="${escHtml(t.name)}">${escHtml(t.name)} (${escHtml(t.section)})</option>`).join('');
+    };
+
+    const renderPills = () => {
+      if (!pinnedList.length) {
+        pillsWrap.innerHTML = '<span class="muted">No pinned topics. Only selected sections will appear.</span>';
+        return;
+      }
+      pillsWrap.innerHTML = pinnedList.map((name, idx) =>
+        `<span class="ed-hsb-pill">${escHtml(name)}<button type="button" data-pin-del="${idx}" title="Unpin">&times;</button></span>`
+      ).join('');
+    };
+
+    const loadSettings = async () => {
+      msgEl.hidden = true;
+      const tok = localStorage.getItem('ursamu_token') || '';
+      const headers = tok ? { Authorization: `Bearer ${tok}` } : {};
+      try {
+        const res = await fetch('/api/edgerunners/help-sidebar-settings', { headers });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
+        allSections = Array.isArray(data.sections) ? data.sections : [];
+        allTopics = Array.isArray(data.topics) ? data.topics : [];
+        const st = data.settings || {};
+        hiddenSet = new Set(Array.isArray(st.hiddenSections) ? st.hiddenSections : []);
+        pinnedList = Array.isArray(st.pinnedTopics) ? st.pinnedTopics : [];
+        renderGrid();
+        renderTopicPicker();
+        renderPills();
+      } catch (err) {
+        showMsg(err instanceof Error ? err.message : 'Failed to load settings.', true);
+      }
+    };
+
+    const setOpen = (open) => {
+      panel.hidden = !open;
+      openBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) loadSettings();
+    };
+
+    openBtn.addEventListener('click', () => setOpen(panel.hidden));
+    panel.querySelector('.ed-job-close').addEventListener('click', () => setOpen(false));
+    panel.querySelector('.ed-job-cancel').addEventListener('click', () => setOpen(false));
+
+    grid.addEventListener('change', (e) => {
+      const cb = e.target.closest('input[data-sec]');
+      if (!cb) return;
+      const sec = cb.dataset.sec;
+      if (cb.checked) hiddenSet.delete(sec);
+      else hiddenSet.add(sec);
+      cb.closest('.ed-hsb-chip')?.classList.toggle('is-on', cb.checked);
+    });
+
+    panel.querySelector('.ed-hsb-all').addEventListener('click', () => {
+      hiddenSet.clear();
+      renderGrid();
+    });
+
+    panel.querySelector('.ed-hsb-none').addEventListener('click', () => {
+      hiddenSet = new Set(allSections.map((s) => s.name));
+      renderGrid();
+    });
+
+    panel.querySelector('.ed-hsb-top8').addEventListener('click', () => {
+      const top8 = new Set(
+        [...allSections]
+          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+          .slice(0, 8)
+          .map((s) => s.name),
+      );
+      hiddenSet = new Set(allSections.filter((s) => !top8.has(s.name)).map((s) => s.name));
+      renderGrid();
+    });
+
+    filterInp.addEventListener('input', renderTopicPicker);
+    topicPick.addEventListener('change', () => {
+      const val = topicPick.value;
+      if (!val) return;
+      if (!pinnedList.some((p) => p.toLowerCase() === val.toLowerCase())) {
+        pinnedList.push(val);
+      }
+      renderTopicPicker();
+      renderPills();
+    });
+
+    pillsWrap.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-pin-del]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.pinDel);
+      if (Number.isInteger(idx) && idx >= 0) {
+        pinnedList.splice(idx, 1);
+        renderTopicPicker();
+        renderPills();
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+      msgEl.hidden = true;
+      try {
+        const tok = localStorage.getItem('ursamu_token') || '';
+        const headers = { 'Content-Type': 'application/json' };
+        if (tok) headers.Authorization = `Bearer ${tok}`;
+        const res = await fetch('/api/edgerunners/help-sidebar-settings', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            hiddenSections: [...hiddenSet],
+            pinnedTopics: pinnedList,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
+        showMsg('Help sidebar settings saved.', false);
+      } catch (err) {
+        showMsg(err instanceof Error ? err.message : 'Save failed.', true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save Sidebar';
+      }
+    });
+  }
+
   function syncAdminEnhancements() {
     mountUserMenu();
     ensureAdminMenuLoaded();
@@ -2118,6 +2343,7 @@
     mountWikiCreatePreviewUI();
     mountWikiEditFeatureImageUI();
     mountDataPoolSettingsUI();
+    mountHelpSidebarSettingsUI();
     mountMediaLibraryUI();
     mountDbRowClick();
   }
