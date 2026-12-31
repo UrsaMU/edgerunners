@@ -1045,8 +1045,9 @@
     };
 
     const wsPort = Number(pv.dataset.wsPort || 4202);
-    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${location.hostname}:${wsPort}/`;
+    const wsUrl = location.protocol === 'https:'
+      ? `wss://${location.host}/ws`
+      : `ws://${location.hostname}:${wsPort}/`;
     let sock = null;
     let reconnectTimer = 0;
     let reconnectAttempts = 0;
