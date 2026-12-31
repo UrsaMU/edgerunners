@@ -1376,67 +1376,19 @@ export async function renderHelpPage(
     ? String(activeTopic.section || "general").toLowerCase()
     : activeSec;
 
-  const topSections = [...secCounts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 8)
-    .map(([s]) => s);
-  if (currentSec && secCounts.has(currentSec) && !topSections.includes(currentSec)) {
-    topSections.push(currentSec);
-  }
-  topSections.sort((a, b) => a.localeCompare(b));
-
-  const quickNames = ["look", "say", "pose", "+sheet", "+roll", "+bbread", "@mail", "+jobs"];
-  const quickLinks = quickNames
-    .map((n) => visible.find((t) => t.name.toLowerCase() === n))
-    .filter((t): t is NonNullable<typeof t> => Boolean(t));
-
-  const sectionTopics = currentSec
-    ? visible
-      .filter((t) => String(t.section || "general").toLowerCase() === currentSec)
-      .sort((a, b) => a.name.localeCompare(b.name))
-    : [];
-
-  const navPortlet = `<div class="portlet">
-    <h3>HELP</h3>
-    <ul>
-      <li><a class="ed-sb-link" href="/help"${!currentSec && !q && !isTopicRoute ? ' aria-current="page"' : ""}><span class="ed-sb-label">All Categories</span><span class="ed-sb-cnt">${visible.length}</span></a></li>
-      ${currentSec ? `<li><a class="ed-sb-link" href="/help?section=${encodeURIComponent(currentSec)}"${!isTopicRoute ? ' aria-current="page"' : ""}><span class="ed-sb-label">${esc(currentSec.toUpperCase())}</span><span class="ed-sb-cnt">${secCounts.get(currentSec) || 0}</span></a></li>` : ""}
-    </ul>
-  </div>`;
-
-  const topicsPortlet = sectionTopics.length
-    ? `<div class="portlet">
-      <h3>TOPICS</h3>
-      <ul class="ed-help-sb-scroll">
-        ${sectionTopics.map((t) => {
-          const isCur = activeTopicAllowed && t.name.toLowerCase() === activeTopic!.name.toLowerCase();
-          return `<li><a class="ed-sb-link" href="/help/${encodeURIComponent(t.name)}"${isCur ? ' aria-current="page"' : ""}><span class="ed-sb-label">${esc(t.name)}</span></a></li>`;
-        }).join("")}
-      </ul>
-    </div>`
-    : "";
-
-  const quickPortlet = !currentSec && quickLinks.length
-    ? `<div class="portlet">
-      <h3>QUICK</h3>
-      <ul>
-        ${quickLinks.map((t) => `<li><a class="ed-sb-link" href="/help/${encodeURIComponent(t.name)}"><span class="ed-sb-label">${esc(t.name)}</span></a></li>`).join("")}
-      </ul>
-    </div>`
-    : "";
-
-  const sectionsPortlet = `<div class="portlet">
+  const sidebarHtml = `<div class="portlet">
     <h3>SECTIONS</h3>
     <ul>
-      ${topSections.map((sec) => {
-        const cnt = secCounts.get(sec) || 0;
-        const isCur = currentSec === sec;
-        return `<li><a class="ed-sb-link" href="/help?section=${encodeURIComponent(sec)}"${isCur ? ' aria-current="page"' : ""}><span class="ed-sb-label">${esc(sec.toUpperCase())}</span><span class="ed-sb-cnt">${cnt}</span></a></li>`;
-      }).join("")}
+      <li><a class="ed-sb-link" href="/help"${!currentSec && !q && !isTopicRoute ? ' aria-current="page"' : ""}><span class="ed-sb-label">All Topics</span><span class="ed-sb-cnt">${visible.length}</span></a></li>
+      ${
+    sortedSections.map((sec) => {
+      const cnt = secCounts.get(sec) || 0;
+      const isCur = currentSec === sec;
+      return `<li><a class="ed-sb-link" href="/help?section=${encodeURIComponent(sec)}"${isCur ? ' aria-current="page"' : ""}><span class="ed-sb-label">${esc(sec.toUpperCase())}</span><span class="ed-sb-cnt">${cnt}</span></a></li>`;
+    }).join("")
+  }
     </ul>
   </div>`;
-
-  const sidebarHtml = `${navPortlet}${topicsPortlet}${quickPortlet}${sectionsPortlet}`;
 
   if (isTopicRoute) {
     const rawName = rawTopicName;
